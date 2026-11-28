@@ -450,8 +450,66 @@ function starEphem(star, ms) {
   a = n360(a + da1 + da2); d = d + dd1 + dd2;
   return { gha: n360(gast(ms) - a), dec: d, sha: n360(360 - a), ra: a, sd: 0, hp: 0 };
 }
+// Луна по Meeus, гл. 47 (точность ~10″ по долготе, ~4″ по широте)
+const MOON_LR = [
+[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],
+[0,1,0,0,-185116,48888],[0,0,0,2,-114332,-3149],[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],
+[2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],[1,0,0,0,-34720,108743],
+[0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],
+[4,0,-1,0,10675,-34782],[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],
+[2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],[2,-1,1,0,4036,-12831],
+[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403],[0,1,-2,0,-2689,-7003],
+[2,0,-1,2,-2602,0],[2,-1,-2,0,2390,10056],[1,0,1,0,-2348,6322],[2,-2,0,0,2236,-9884],
+[0,1,2,0,-2120,5751],[0,2,0,0,-2069,0],[2,-2,-1,0,2048,-4950],[2,0,1,-2,-1773,4130],
+[2,0,0,2,-1595,0],[4,-1,-1,0,1215,-3958],[0,0,2,2,-1110,0],[3,0,-1,0,-892,3258],
+[2,1,1,0,-810,2616],[4,-1,-2,0,759,-1897],[0,2,-1,0,-713,-2117],[2,2,-1,0,-700,2354],
+[2,1,-2,0,691,0],[2,-1,0,-2,596,0],[4,0,1,0,549,-1423],[0,0,4,0,537,-1117],
+[4,-1,0,0,520,-1571],[1,0,-2,0,-487,-1739],[2,1,0,-2,-399,0],[0,0,2,-2,-381,-4421],
+[1,1,1,0,351,0],[3,0,-2,0,-340,0],[4,0,-3,0,330,0],[2,-1,2,0,327,0],
+[0,2,1,0,-323,1165],[1,1,-1,0,299,0],[2,0,3,0,294,0],[2,0,-1,-2,0,8752]];
+const MOON_B = [
+[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],
+[2,0,0,1,32573],[0,0,2,1,17198],[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],
+[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463],[2,-1,0,1,2211],[2,-1,-1,-1,2065],[0,1,-1,-1,-1870],
+[4,0,-1,-1,1828],[0,1,0,1,-1794],[0,0,0,3,-1749],[0,1,-1,1,-1565],[1,0,0,1,-1491],[0,1,1,1,-1475],
+[0,1,1,-1,-1410],[0,1,0,-1,-1344],[1,0,0,-1,-1335],[0,0,3,1,1107],[4,0,0,-1,1021],[4,0,-1,1,833],
+[0,0,1,-3,777],[4,0,-2,1,671],[2,0,0,-3,607],[2,0,2,-1,596],[2,-1,1,-1,491],[2,0,-2,1,-451],
+[0,0,3,-1,439],[2,0,2,1,422],[2,0,-3,-1,421],[2,1,-1,1,-366],[2,1,0,1,-351],[4,0,0,1,331],
+[2,-1,1,1,315],[2,-2,0,-1,302],[0,0,1,3,-283],[2,1,1,-1,-229],[1,1,0,-1,223],[1,1,0,1,223],
+[0,1,-2,-1,-220],[2,1,-1,-1,-220],[1,0,1,1,-185],[2,-1,-2,-1,181],[0,1,2,1,-177],[4,0,-2,-1,176],
+[4,-1,-1,-1,166],[1,0,1,-1,-164],[4,0,1,-1,132],[1,0,-1,-1,-119],[4,-1,0,-1,115],[2,-2,0,1,107]];
+function moonGeo(T) {
+  const Lp = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + T ** 3 / 538841 - T ** 4 / 65194000;
+  const D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + T ** 3 / 545868 - T ** 4 / 113065000;
+  const M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T * T + T ** 3 / 24490000;
+  const Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T + T ** 3 / 69699 - T ** 4 / 14712000;
+  const F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T * T - T ** 3 / 3526000 + T ** 4 / 863310000;
+  const A1 = 119.75 + 131.849 * T, A2 = 53.09 + 479264.290 * T, A3 = 313.45 + 481266.484 * T;
+  const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  let sl = 0, sr = 0, sb = 0;
+  for (const [d, m, mp, f, cl, cr] of MOON_LR) { const a = d * D + m * M + mp * Mp + f * F, e = Math.abs(m) === 1 ? E : Math.abs(m) === 2 ? E * E : 1; sl += cl * e * sinD(a); sr += cr * e * cosD(a); }
+  for (const [d, m, mp, f, cb] of MOON_B) { const a = d * D + m * M + mp * Mp + f * F, e = Math.abs(m) === 1 ? E : Math.abs(m) === 2 ? E * E : 1; sb += cb * e * sinD(a); }
+  sl += 3958 * sinD(A1) + 1962 * sinD(Lp - F) + 318 * sinD(A2);
+  sb += -2235 * sinD(Lp) + 382 * sinD(A3) + 175 * sinD(A1 - F) + 175 * sinD(A1 + F) + 127 * sinD(Lp - Mp) - 115 * sinD(Lp + Mp);
+  return { lon: n360(Lp + sl / 1e6), lat: sb / 1e6, dist: 385000.56 + sr / 1000 };
+}
+function moonEphem(ms) {
+  const T = (jdOf(ms + DELTA_T * 1000) - 2451545) / 36525, g = moonGeo(T), nu = nutation(T);
+  const lam = g.lon + nu.dpsi, bet = g.lat, eps = nu.eps;
+  const ra = n360(Math.atan2(sinD(lam) * cosD(eps) - tanD(bet) * sinD(eps), cosD(lam)) * R2D);
+  const dec = Math.asin(sinD(bet) * cosD(eps) + cosD(bet) * sinD(eps) * sinD(lam)) * R2D;
+  const hpDeg = Math.asin(6378.14 / g.dist) * R2D;
+  // фаза: освещённая доля и растущая/убывающая
+  const s = sunGeo(T), el = Math.acos(cosD(bet) * cosD(g.lon - s.lon)) * R2D;
+  const illum = (1 - cosD(el)) / 2, waxing = n360(g.lon - s.lon) < 180;
+  return { gha: n360(gast(ms) - ra), dec, ra, hp: hpDeg * 60, sd: 0.272481 * hpDeg * 60, moon: true, illum, waxing, lam, bet, dist: g.dist };
+}
+const limbOf = id => /^(sun|moon)L$/.test(id) ? 'L' : /^(sun|moon)U$/.test(id) ? 'U' : '';
+// видимая (топоцентрическая) высота — куда смотреть глазами; для Луны отличается на величину параллакса
+const visAlt = (eph, hc) => eph.moon ? hc - (eph.hp / 60) * cosD(hc) : hc;
 function bodyEphem(id, ms) {
   if (id === 'sunL' || id === 'sunU') return sunEphem(ms);
+  if (id === 'moonL' || id === 'moonU') return moonEphem(ms);
   return starEphem(STARS.find(s => s.key === id) || STARS[0], ms);
 }
 // Высота и азимут из точки
@@ -469,7 +527,8 @@ function correctAlt(hs, opt, eph, limb) {
   let R = 1 / Math.tan((ha + 7.31 / (ha + 4.4)) * D2R) / 60; // Беннетт, градусы
   R *= (opt.P / 1010) * (283 / (273 + opt.t));
   const par = (eph.hp || 0) * cosD(ha) / 60;
-  const sd = limb === 'L' ? eph.sd / 60 : limb === 'U' ? -eph.sd / 60 : 0;
+  const sdv = eph.moon ? eph.sd * (1 + sinD(ha) * sinD(eph.hp / 60)) : eph.sd; // увеличение полудиаметра Луны с высотой
+  const sd = limb === 'L' ? sdv / 60 : limb === 'U' ? -sdv / 60 : 0;
   return { ho: ha - R + par + sd, dip, ha, R, par, sd };
 }
 // Обсервация по линиям положения с приведением к одному моменту
@@ -482,7 +541,7 @@ function astroFix(sights, dr, opt, fixMs) {
     const lops = sights.map(s => {
       const ap0 = drAt(s.ms), ap = fromXY(ap0, shift); // счислимое место на момент наблюдения (с учётом сдвига итерации)
       const eph = bodyEphem(s.id, s.ms);
-      const c = correctAlt(s.hs, opt, eph, s.id === 'sunL' ? 'L' : s.id === 'sunU' ? 'U' : '');
+      const c = correctAlt(s.hs, opt, eph, limbOf(s.id));
       const az = altAz(ap, eph.gha, eph.dec);
       const p = (c.ho - az.hc) * 60; // перенос, мили
       const apT = sail(ap, dr.course, dr.speed * (fixMs - s.ms) / 3600000); // приведение к моменту обсервации
@@ -545,7 +604,7 @@ const L = {
   oHow: 'Введите 2–4 высоты разных светил (лучше с разницей азимутов 60–120°). Счислимое место — из строки «Судно» на момент последней высоты; высоты, взятые раньше, программа приводит к этому моменту по курсу и скорости.',
   oK: t => `Обсервованное место на ${t} UTC`, oK1: 'Одна линия — место на ней, ближайшее к счислимому', oNeed: 'Введите хотя бы одну высоту: светило, время, отсчёт.',
   nev: (c, d) => `Невязка от счислимого: ${c}, ${d} мили.`, gps: (d, c) => `Расхождение с GPS: ${d} мили (${c} от GPS).`, gpsBad: 'Больше 2 миль — повторите наблюдения; если подтвердится, GPS под подозрением.', gpsOk: 'В пределах точности астрономии.',
-  toShip: 'Записать место в «Судно»', clkRun: t => `Время идёт само · судовое ${t}. Замрёт, когда введёте пеленг.`, clkStop: t => `Время зафиксировано на момент ввода (судовое ${t}). «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
+  toShip: 'Записать место в «Судно»', moon: 'Луна', moonL: 'Луна, нижний край', moonU: 'Луна, верхний край', below: 'под горизонтом', wMoon: 'Луна низко', clkRun: t => `Время идёт само · судовое ${t}. Замрёт, когда введёте пеленг.`, clkStop: t => `Время зафиксировано на момент ввода (судовое ${t}). «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
   gpsOk: (a, t) => `Место с GPS телефона, точность ±${a} м, ${t} UTC.`, gpsDen: 'Доступ к местоположению запрещён. Разрешите его для этой страницы в настройках браузера (значок слева от адреса → Разрешения → Местоположение).',
   gpsNone: 'Телефон не смог определить место. Проверьте, включена ли геолокация в шторке телефона, и попробуйте у окна или на крыле.', gpsTime: 'Спутники не найдены за 40 секунд — попробуйте ближе к окну или на открытой палубе.',
   gpsNo: 'Браузер не даёт этой странице доступ к GPS. Откройте файл в Chrome (не во встроенном просмотрщике) или введите место вручную.', rms: v => `СКП линии ${v}′.`, lopT: 'ЛП', dr: 'Счисл.', fix: 'Обс.', gpsP: 'GPS' },
@@ -578,7 +637,7 @@ const L = {
   oHow: 'Enter 2–4 sights of different bodies (ideally 60–120° apart in azimuth). The DR is the “Ship” position at the time of the last sight; earlier sights are advanced to that time by course and speed.',
   oK: t => `Fix at ${t} UTC`, oK1: 'One line — the point on it nearest the DR', oNeed: 'Enter at least one sight: body, time, reading.',
   nev: (c, d) => `From DR: ${c}, ${d} nm.`, gps: (d, c) => `Difference from GPS: ${d} nm (${c} from GPS).`, gpsBad: 'Over 2 nm — repeat the sights; if confirmed, suspect the GPS.', gpsOk: 'Within celestial accuracy.',
-  toShip: 'Use as ship position', clkRun: t => `Time is running · ship time ${t}. It freezes when you enter the bearing.`, clkStop: t => `Time fixed at the moment of entry (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
+  toShip: 'Use as ship position', moon: 'Moon', moonL: 'Moon, lower limb', moonU: 'Moon, upper limb', below: 'below the horizon', wMoon: 'Moon low', clkRun: t => `Time is running · ship time ${t}. It freezes when you enter the bearing.`, clkStop: t => `Time fixed at the moment of entry (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
   gpsOk: (a, t) => `Position from phone GPS, accuracy ±${a} m, ${t} UTC.`, gpsDen: 'Location access denied. Allow it for this page in the browser settings (icon left of the address → Permissions → Location).',
   gpsNone: 'The phone could not get a position. Check that location is on and try near a window or on the wing.', gpsTime: 'No satellites in 40 seconds — try near a window or on open deck.',
   gpsNo: 'The browser does not give this page access to GPS. Open the file in Chrome (not a built-in viewer) or enter the position by hand.', rms: v => `Line RMS ${v}′.`, lopT: 'LOP', dr: 'DR', fix: 'Fix', gpsP: 'GPS' }
@@ -611,7 +670,7 @@ const mn = v => (v < 0 ? '−' : '+') + D(Math.abs(v * 60).toFixed(1)) + '′';
 const E = (v, gyro) => isFinite(v) ? `${D(Math.abs(v).toFixed(1))}° ${v >= 0 ? 'E' : 'W'}${gyro && Math.abs(v) >= 0.05 ? (v > 0 ? ' (Low)' : ' (High)') : ''}` : '';
 const B = v => isFinite(v) ? D(n360(v).toFixed(1)) + '°' : '';
 const starName = s => ru() ? s.name.split(' (')[0] : s.key.replace('Rigil Kent.', 'Rigil Kentaurus');
-const bodyName = id => id === 'sunL' ? T.sunL : id === 'sunU' ? T.sunU : id === 'cmp' ? T.cmp : starName(STARS.find(s => s.key === id) || STARS[0]);
+const bodyName = id => id === 'sunL' ? T.sunL : id === 'sunU' ? T.sunU : id === 'moonL' ? T.moonL : id === 'moonU' ? T.moonU : id === 'cmp' ? T.cmp : starName(STARS.find(s => s.key === id) || STARS[0]);
 const nowUTC = () => { const d = new Date().toISOString(); return [d.slice(0, 10), d.slice(11, 19)]; };
 const G = () => ({ lat: parseCoord(S.g.lat, true), lon: parseCoord(S.g.lon, false), vr: parseCoord(S.g.vr, false), e: parseNum(S.g.e) || 0, i: parseNum(S.g.i) || 0, t: isFinite(parseNum(S.g.t)) ? parseNum(S.g.t) : 10, P: parseNum(S.g.P) || 1010 });
 const pos = () => { const g = G(); return isFinite(g.lat) && isFinite(g.lon) ? { lat: g.lat, lon: g.lon } : null; };
@@ -640,8 +699,8 @@ $('shipDone').addEventListener('click', () => { $('shipBox').hidden = true; });
 function opts() {
   const stars = [...STARS].map(s => [s.key, starName(s)]).sort((a, b) => a[1].localeCompare(b[1], S.lang));
   const so = stars.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
-  $('j.body').innerHTML = `<option value="sunL">${T.sun}</option><option value="cmp">${T.cmp}</option>` + so;
-  $('a.body').innerHTML = `<option value="sunL">${T.sunL}</option><option value="sunU">${T.sunU}</option>` + so;
+  $('j.body').innerHTML = `<option value="sunL">${T.sun}</option><option value="moonL">${T.moon}</option><option value="cmp">${T.cmp}</option>` + so;
+  $('a.body').innerHTML = `<option value="sunL">${T.sunL}</option><option value="sunU">${T.sunU}</option><option value="moonL">${T.moonL}</option><option value="moonU">${T.moonU}</option>` + so;
   $('j.body').value = S.j.body; $('a.body').value = S.a.body;
 }
 
@@ -660,7 +719,7 @@ function jlog() {
   if (cmp && !String(S.j.eg || '').trim() && S.lastEg != null) { S.j.eg = Math.abs(S.lastEg).toFixed(1) + (S.lastEg >= 0 ? ' E' : ' W'); $('j.eg').value = S.j.eg; }
   JROW = null; $('jNote').className = 'note';
   if (!p || !isFinite(ms)) { $('jRes').textContent = '—'; $('jTab').innerHTML = ''; $('jK').textContent = ''; $('jNote').textContent = !p ? T.sumNo : T.date + ' / ' + T.time; return; }
-  const star = STARS.find(x => x.key === S.j.body), eph = star ? starEphem(star, ms) : sunEphem(ms), a = cmp ? { hc: 10, zn: NaN } : altAz(p, eph.gha, eph.dec), tb = a.zn;
+  const star = STARS.find(x => x.key === S.j.body), isMoon = /^moon/.test(S.j.body), eph = star ? starEphem(star, ms) : isMoon ? moonEphem(ms) : sunEphem(ms), a = cmp ? { hc: 10, zn: NaN } : altAz(p, eph.gha, eph.dec), tb = a.zn;
   const num = k => parseNum(S.j[k]), hg = num('hg'), hs = num('hs'), hst = num('hst'), bg = cmp ? NaN : num('bg'), bs = cmp ? NaN : num('bs'), vr = g.vr;
   const eg = cmp ? parseCoord(S.j.eg, false) : isFinite(bg) ? n180(tb - bg) : NaN;
   if (!cmp && isFinite(eg)) { S.lastEg = eg; S.lastEgT = `${S.j.date} ${S.j.time}`; save(); }
@@ -678,7 +737,7 @@ function jlog() {
     ["Ship's Position", 'Lat.', DM(p.lat, true)], ["Ship's Position", 'Long.', DM(p.lon, false)],
     ["Ship's Head", 'Gyro', B(hg)], ["Ship's Head", 'Standard', B(hsOut) + (isFinite(hs) || !B(hsOut) ? '' : st)], ["Ship's Head", 'Steering', B(hst)],
     ['Bearing', 'True', B(tb), 1], ['Bearing', 'Gyro', B(bg)], ['Bearing', 'Standard', B(bsOut) + (isFinite(bs) || !B(bsOut) ? '' : st)],
-    ['', 'Object', cmp ? 'Gyro comparison' : star ? star.key.replace('Rigil Kent.', 'Rigil Kentaurus') : 'Sun'],
+    ['', 'Object', cmp ? 'Gyro comparison' : star ? star.key.replace('Rigil Kent.', 'Rigil Kentaurus') : isMoon ? 'Moon' : 'Sun'],
     ['Error', 'Gyro', E(eg, true), 1], ['Error', 'Standard', E(es) + (E(es) ? st : ''), 1], ['Error', 'Steering', E(est), 1],
     ['', 'Variation', E(vr)], ['Deviation', 'Standard', E(ds) + (E(ds) ? st : ''), 1], ['Deviation', 'Steering', E(dst), 1],
     ['', 'Heel', S.j.heel || ''], ['', 'Remarks', S.j.rem || ''], ['', 'Observer', S.j.obs || '']];
@@ -734,6 +793,11 @@ function plan() {
     for (let mm = st; mm <= en; mm += 2) { const a = sunA(mm), ok = a.hc > -0.3 && a.hc < 20; if (ok && !cur) cur = { a: mm, z1: a.zn }; if (ok) { cur.b = mm; cur.z2 = a.zn; } if (!ok && cur) { wins.push(cur); cur = null; } }
     if (cur) wins.push(cur);
     let body = wins.map(w => `<li><b>${hm(w.a)}–${hm(w.b)}</b><span>${T.wSun}, ${T.az} ${C(w.z1)}→${C(w.z2)}</span><button class="b s" data-go="log" data-body="sunL" data-ms="${base + (w.a + (w.b - w.a) / 2) * 60000}">${T.take}</button></li>`).join('');
+    const moonA = mm => { const e = moonEphem(base + mm * 60000), a = altAz(p, e.gha, e.dec); a.hc = visAlt(e, a.hc); return a; };
+    const mw = []; let mc = null;
+    for (let mm = st; mm <= en; mm += 4) { const a = moonA(mm), ok = a.hc > 2 && a.hc < 30; if (ok && !mc) mc = { a: mm, z1: a.zn }; if (ok) { mc.b = mm; mc.z2 = a.zn; } if (!ok && mc) { mw.push(mc); mc = null; } }
+    if (mc) mw.push(mc);
+    body += mw.map(w => `<li><b>${hm(w.a)}–${hm(w.b)}</b><span>${T.wMoon}, ${T.az} ${C(w.z1)}→${C(w.z2)}</span><button class="b s" data-go="log" data-body="moonL" data-ms="${base + (w.a + (w.b - w.a) / 2) * 60000}">${T.take}</button></li>`).join('');
     const dark = []; for (let mm = st; mm <= en; mm += 10) if (sunA(mm).hc < -9) dark.push(mm);
     if (dark.length) {
       const mid = dark[Math.floor(dark.length / 2)], ms = base + mid * 60000;
@@ -750,8 +814,8 @@ $('w.today').addEventListener('click', () => { S.w.date = today(); $('w.date').v
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (!b) return;
   const d = new Date(+b.dataset.ms).toISOString(), go = b.dataset.go, grp = go === 'log' ? 'j' : 'a';
-  S[grp].body = b.dataset.body; S[grp].date = d.slice(0, 10); S[grp].time = d.slice(11, 19); save(); fill(); opts();
-  location.hash = go; show(go); refresh(grp); window.scrollTo(0, 0);
+  S[grp].body = b.dataset.body; S[grp].date = d.slice(0, 10); S[grp].time = d.slice(11, 19); if (grp === 'j') S.j.auto = false; save(); fill(); opts();
+  location.hash = go; show(go); refresh(grp); if (grp === 'j') clock(); window.scrollTo(0, 0);
 });
 
 // ---- НЕБО
@@ -763,11 +827,14 @@ function sky() {
   const se = sunEphem(ms), sa = altAz(p, se.gha, se.dec), h = sa.hc;
   $('twi').textContent = h > 0 ? T.day : h > -6 ? T.civil : h > -12 ? T.naut : h > -18 ? T.astro : T.night;
   $('sunTxt').textContent = T.sunAt(A(h), C(sa.zn));
-  SKY = [{ id: 'sunL', name: T.sun, sun: true, eph: se, a: sa }, ...STARS.map(st => { const e = starEphem(st, ms); return { id: st.key, name: starName(st), eph: e, a: altAz(p, e.gha, e.dec) }; })];
+  const me = moonEphem(ms), ma = altAz(p, me.gha, me.dec); ma.vis = visAlt(me, ma.hc);
+  SKY = [{ id: 'sunL', name: T.sun, sun: true, eph: se, a: sa }, { id: 'moonL', name: T.moon, moon: true, eph: me, a: ma }, ...STARS.map(st => { const e = starEphem(st, ms); return { id: st.key, name: starName(st), eph: e, a: altAz(p, e.gha, e.dec) }; })];
   const good = x => x.a.hc >= 10 && x.a.hc <= 70, side = z => T.pts[Math.round(n360(z) / 22.5) % 16];
-  const rows = SKY.filter(x => x.a.hc > 0 && (!S.s.only || good(x))).sort((a, b) => a.a.zn - b.a.zn);
-  $('skyTab').innerHTML = rows.length ? rows.map(x => `<li class="${good(x) ? 'good' : 'low'}"><b>${esc(x.name)}</b><span>h ${A(x.a.hc)} · ${T.az} ${C(x.a.zn)} ${side(x.a.zn)}${x.a.hc > 3 ? ` · ${T.cSet} ${A(presetHs(x.a.hc, x.eph, x.sun ? 'L' : '', g))}` : ''}</span><span class="go"><button class="b s" data-go="log" data-body="${x.id}" data-ms="${ms}">${T.toLog}</button><button class="b s" data-go="alt" data-body="${x.id}" data-ms="${ms}">${T.toAlt}</button></span></li>`).join('')
-    : `<li><span>${T.noStars}</span></li>`;
+  const lum = SKY.filter(x => x.sun || x.moon), stars = SKY.filter(x => !x.sun && !x.moon && x.a.hc > 0 && (!S.s.only || good(x))).sort((a, b) => a.a.zn - b.a.zn);
+  const item = x => { const hv = x.moon ? x.a.vis : x.a.hc;
+    if (hv <= 0) return `<li class="low"><b>${esc(x.name)}</b><span>${T.below} · ${T.az} ${C(x.a.zn)} ${side(x.a.zn)}</span></li>`;
+    return `<li class="${good(x) ? 'good' : 'low'}"><b>${esc(x.name)}</b><span>h ${A(hv)} · ${T.az} ${C(x.a.zn)} ${side(x.a.zn)}${hv > 3 ? ` · ${T.cSet} ${A(presetHs(x.a.hc, x.eph, (x.sun || x.moon) ? 'L' : '', g))}` : ''}</span><span class="go"><button class="b s" data-go="log" data-body="${x.id}" data-ms="${ms}">${T.toLog}</button><button class="b s" data-go="alt" data-body="${x.id}" data-ms="${ms}">${T.toAlt}</button></span></li>`; };
+  $('skyTab').innerHTML = lum.map(item).join('') + (stars.length ? stars.map(item).join('') : `<li><span>${T.noStars}</span></li>`);
   dome();
 }
 function dome() {
@@ -777,14 +844,27 @@ function dome() {
   for (const h of [30, 60]) g += `<circle cx="${c}" cy="${c}" r="${R * (90 - h) / 90}" fill="none" stroke="var(--line)"/>`;
   g += `<path d="M${c - R} ${c}H${c + R}M${c} ${c - R}V${c + R}" stroke="var(--line)"/>`;
   T.dirs.forEach((d, i) => { const [x, y] = xy(-13, i * 90); g += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${d}</text>`; });
-  const used = [];
-  for (const x of SKY.filter(x => x.a.hc > 0)) {
-    const [px, py] = xy(x.a.hc, x.a.zn), good = x.a.hc >= 10 && x.a.hc <= 70;
-    g += x.sun ? `<circle cx="${px}" cy="${py}" r="8" fill="#f2b200" stroke="#9a6b00"/>` : `<circle cx="${px}" cy="${py}" r="${good ? 4 : 3}" fill="${good ? 'var(--acc)' : 'var(--mute)'}"/>`;
-    let ty = py - 8; const tx = px + (px > c ? -8 : 8);
-    while (used.some(u => Math.abs(u[0] - tx) < 60 && Math.abs(u[1] - ty) < 13)) ty += 13;
-    used.push([tx, ty]);
-    g += `<text x="${tx}" y="${ty}" text-anchor="${px > c ? 'end' : 'start'}" font-size="12" fill="${good || x.sun ? 'var(--ink)' : 'var(--mute)'}" font-weight="${good ? 600 : 400}">${esc(x.name)}</text>`;
+  const used = [], labels = [];
+  for (const x of SKY.filter(x => (x.moon ? x.a.vis : x.a.hc) > 0)) {
+    const hv = x.moon ? x.a.vis : x.a.hc, [px, py] = xy(hv, x.a.zn), good = hv >= 10 && hv <= 70;
+    g += x.sun ? `<circle cx="${px}" cy="${py}" r="8" fill="#f2b200" stroke="#9a6b00"/>` : x.moon ? `<circle cx="${px}" cy="${py}" r="7" fill="#d9dde0" stroke="#6b7378"/>` : `<circle cx="${px}" cy="${py}" r="${good ? 4 : 3}" fill="${good ? 'var(--acc)' : 'var(--mute)'}"/>`;
+    labels.push({ x, px, py, good, pri: x.sun || x.moon ? 0 : good ? 1 : 2 });
+  }
+  // подписи: сначала Солнце и Луна, затем удобные звёзды; без наложений
+  labels.sort((a, b) => a.pri - b.pri);
+  // точки тоже считаем занятыми, чтобы подпись не закрывала чужую звезду
+  for (const l of labels) used.push({ x0: l.px - 5, x1: l.px + 5, y0: l.py - 5, y1: l.py + 5, dot: l });
+  for (const l of labels) {
+    const w = l.x.name.length * 6.6 + 2, cand = [[10, 4, 'start'], [-10, 4, 'end'], [-w / 2, -9, 'middle'], [-w / 2, 17, 'middle'], [10, -8, 'start'], [-10, -8, 'end'], [10, 16, 'start'], [-10, 16, 'end']];
+    let pick = null;
+    for (const [dx, dy, an] of cand) {
+      const x0 = an === 'start' ? l.px + dx : an === 'end' ? l.px + dx - w : l.px + dx, y = l.py + dy, box = { x0, x1: x0 + w, y0: y - 11, y1: y + 2 };
+      if (box.x0 < 2 || box.x1 > W - 2) continue;
+      if (!used.some(u => u.dot !== l && box.x0 < u.x1 && box.x1 > u.x0 && box.y0 < u.y1 && box.y1 > u.y0)) { pick = { box, an, tx: an === 'middle' ? l.px : l.px + dx, y }; break; }
+    }
+    if (!pick) { if (l.pri === 2) continue; const x0 = l.px + 10; pick = { box: { x0, x1: x0 + w, y0: l.py - 7, y1: l.py + 6 }, an: 'start', tx: l.px + 10, y: l.py + 4 }; }
+    used.push(pick.box);
+    g += `<text x="${pick.tx}" y="${pick.y}" text-anchor="${pick.an}" font-size="12" fill="${l.good || l.pri === 0 ? 'var(--ink)' : 'var(--mute)'}" font-weight="${l.pri < 2 ? 600 : 400}">${esc(l.x.name)}</text>`;
   }
   svg.innerHTML = g;
 }
@@ -794,7 +874,7 @@ const row = (n, v, cls) => `<tr${cls ? ' class="t"' : ''}><td>${n}</td><td>${v}<
 function alt() {
   const p = pos(), g = G(), ms = utcMs(S.a.date, parseTime(S.a.time)), hs = parseAngle(S.a.hs);
   if (!p || !isFinite(ms) || !isFinite(hs)) { ['aRes', 'aZ', 'aH'].forEach(i => $(i).textContent = '—'); $('aSteps').innerHTML = ''; $('aPic').innerHTML = ''; $('aNote').textContent = !p ? T.sumNo : ''; return; }
-  const id = S.a.body, limb = id === 'sunL' ? 'L' : id === 'sunU' ? 'U' : '', eph = bodyEphem(id, ms), c = correctAlt(hs, g, eph, limb), az = altAz(p, eph.gha, eph.dec), n = (c.ho - az.hc) * 60;
+  const id = S.a.body, limb = limbOf(id), eph = bodyEphem(id, ms), c = correctAlt(hs, g, eph, limb), az = altAz(p, eph.gha, eph.dec), n = (c.ho - az.hc) * 60;
   $('aRes').textContent = `${D(Math.abs(n).toFixed(1))} ${T.nm} ${n >= 0 ? T.tw : T.aw}`; $('aZ').textContent = C(az.zn); $('aH').textContent = `${A(c.ho)} / ${A(az.hc)}`;
   let H = row(T.rHs, A(hs)) + row(T.rIc, mn(g.i / 60)) + row(T.rDip, mn(-c.dip)) + row(T.rHa, A(c.ha), 1) + row(T.rRef, mn(-c.R));
   if (limb) H += row(T.rPar, mn(c.par)) + row(T.rSd, mn(c.sd));
@@ -815,7 +895,7 @@ function alt() {
 
 // ---- ОБСЕРВАЦИЯ
 function oRows() {
-  const so = `<option value="sunL">${T.sunL}</option><option value="sunU">${T.sunU}</option>` + [...STARS].map(s => [s.key, starName(s)]).sort((a, b) => a[1].localeCompare(b[1], S.lang)).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  const so = `<option value="sunL">${T.sunL}</option><option value="sunU">${T.sunU}</option><option value="moonL">${T.moonL}</option><option value="moonU">${T.moonU}</option>` + [...STARS].map(s => [s.key, starName(s)]).sort((a, b) => a[1].localeCompare(b[1], S.lang)).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
   $('oRows').innerHTML = S.o.rows.map((r, i) => `<div class="row3"><label>${T.body}<select data-o="${i}" data-f="b">${so}</select></label><label>${T.time}<input data-o="${i}" data-f="t" value="${esc(r.t)}" placeholder="18:41:12"></label><label>${T.hsL}<input class="key" data-o="${i}" data-f="h" value="${esc(r.h)}" inputmode="decimal"></label><button class="x" data-odel="${i}" aria-label="×">×</button></div>`).join('');
   $('oRows').querySelectorAll('select').forEach(s => s.value = S.o.rows[+s.dataset.o].b);
 }
