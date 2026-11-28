@@ -210,7 +210,8 @@ td small{display:block;color:var(--mute);font-size:12px}
      <label><span data-t="speed"></span><input id="o.v" inputmode="decimal"></label>
     </div>
     <div id="oRows"></div>
-    <div class="acts"><button class="b" id="o.add" data-t="addSight"></button></div>
+    <div class="acts"><button class="b p" id="o.pick" data-t="pick"></button><button class="b" id="o.add" data-t="addSight"></button></div>
+    <p class="note" id="oPick" hidden></p>
     <h3 data-t="gpsH"></h3>
     <div class="f"><label><span data-t="lat"></span><input id="o.glat"></label><label><span data-t="lon"></span><input id="o.glon"></label></div>
     <div class="acts"><button class="b s" id="gpsObs" data-t="gpsBtn"></button></div>
@@ -604,7 +605,10 @@ const L = {
   oHow: 'Введите 2–4 высоты разных светил (лучше с разницей азимутов 60–120°). Счислимое место — из строки «Судно» на момент последней высоты; высоты, взятые раньше, программа приводит к этому моменту по курсу и скорости.',
   oK: t => `Обсервованное место на ${t} UTC`, oK1: 'Одна линия — место на ней, ближайшее к счислимому', oNeed: 'Введите хотя бы одну высоту: светило, время, отсчёт.',
   nev: (c, d) => `Невязка от счислимого: ${c}, ${d} мили.`, gps: (d, c) => `Расхождение с GPS: ${d} мили (${c} от GPS).`, gpsBad: 'Больше 2 миль — повторите наблюдения; если подтвердится, GPS под подозрением.', gpsOk: 'В пределах точности астрономии.',
-  toShip: 'Записать место в «Судно»', moon: 'Луна', moonL: 'Луна, нижний край', moonU: 'Луна, верхний край', below: 'под горизонтом', wMoon: 'Луна низко', clkRun: t => `Время идёт само · судовое ${t}. Замрёт, когда введёте пеленг.`, clkStop: t => `Время зафиксировано на момент ввода (судовое ${t}). «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
+  toShip: 'Записать место в «Судно»', pick: 'Подобрать светила',
+  pickOk: (t, l) => `Подобрано на ${t} UTC: ${l}. Серым в поле отсчёта — на сколько поставить секстан. Время в строках примерное: впишите точное время каждого замера и реальный отсчёт.`,
+  pickDay: 'Днём звёзд не видно — подобраны Солнце и Луна, если они над горизонтом.', pickNight: 'Сейчас ночь — горизонт не виден, высоты брать нельзя. Лучшее время — навигационные сумерки.',
+  pickFew: 'Сейчас нет хотя бы двух светил на удобной высоте 15–70°.', moon: 'Луна', moonL: 'Луна, нижний край', moonU: 'Луна, верхний край', below: 'под горизонтом', wMoon: 'Луна низко', clkRun: t => `Время идёт само · судовое ${t}. Замрёт, когда введёте пеленг.`, clkStop: t => `Время зафиксировано на момент ввода (судовое ${t}). «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
   gpsOk: (a, t) => `Место с GPS телефона, точность ±${a} м, ${t} UTC.`, gpsDen: 'Доступ к местоположению запрещён. Разрешите его для этой страницы в настройках браузера (значок слева от адреса → Разрешения → Местоположение).',
   gpsNone: 'Телефон не смог определить место. Проверьте, включена ли геолокация в шторке телефона, и попробуйте у окна или на крыле.', gpsTime: 'Спутники не найдены за 40 секунд — попробуйте ближе к окну или на открытой палубе.',
   gpsNo: 'Браузер не даёт этой странице доступ к GPS. Откройте файл в Chrome (не во встроенном просмотрщике) или введите место вручную.', rms: v => `СКП линии ${v}′.`, lopT: 'ЛП', dr: 'Счисл.', fix: 'Обс.', gpsP: 'GPS' },
@@ -637,7 +641,10 @@ const L = {
   oHow: 'Enter 2–4 sights of different bodies (ideally 60–120° apart in azimuth). The DR is the “Ship” position at the time of the last sight; earlier sights are advanced to that time by course and speed.',
   oK: t => `Fix at ${t} UTC`, oK1: 'One line — the point on it nearest the DR', oNeed: 'Enter at least one sight: body, time, reading.',
   nev: (c, d) => `From DR: ${c}, ${d} nm.`, gps: (d, c) => `Difference from GPS: ${d} nm (${c} from GPS).`, gpsBad: 'Over 2 nm — repeat the sights; if confirmed, suspect the GPS.', gpsOk: 'Within celestial accuracy.',
-  toShip: 'Use as ship position', moon: 'Moon', moonL: 'Moon, lower limb', moonU: 'Moon, upper limb', below: 'below the horizon', wMoon: 'Moon low', clkRun: t => `Time is running · ship time ${t}. It freezes when you enter the bearing.`, clkStop: t => `Time fixed at the moment of entry (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
+  toShip: 'Use as ship position', pick: 'Pick bodies',
+  pickOk: (t, l) => `Picked for ${t} UTC: ${l}. The grey hint in the reading field is where to set the sextant. Times in the rows are approximate: enter the exact time of each sight and the real reading.`,
+  pickDay: 'No stars in daylight — the Sun and Moon are picked if above the horizon.', pickNight: 'It is night — no horizon, no sights. Best time is nautical twilight.',
+  pickFew: 'There are not at least two bodies at a convenient 15–70° right now.', moon: 'Moon', moonL: 'Moon, lower limb', moonU: 'Moon, upper limb', below: 'below the horizon', wMoon: 'Moon low', clkRun: t => `Time is running · ship time ${t}. It freezes when you enter the bearing.`, clkStop: t => `Time fixed at the moment of entry (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
   gpsOk: (a, t) => `Position from phone GPS, accuracy ±${a} m, ${t} UTC.`, gpsDen: 'Location access denied. Allow it for this page in the browser settings (icon left of the address → Permissions → Location).',
   gpsNone: 'The phone could not get a position. Check that location is on and try near a window or on the wing.', gpsTime: 'No satellites in 40 seconds — try near a window or on open deck.',
   gpsNo: 'The browser does not give this page access to GPS. Open the file in Chrome (not a built-in viewer) or enter the position by hand.', rms: v => `Line RMS ${v}′.`, lopT: 'LOP', dr: 'DR', fix: 'Fix', gpsP: 'GPS' }
@@ -896,13 +903,42 @@ function alt() {
 // ---- ОБСЕРВАЦИЯ
 function oRows() {
   const so = `<option value="sunL">${T.sunL}</option><option value="sunU">${T.sunU}</option><option value="moonL">${T.moonL}</option><option value="moonU">${T.moonU}</option>` + [...STARS].map(s => [s.key, starName(s)]).sort((a, b) => a[1].localeCompare(b[1], S.lang)).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
-  $('oRows').innerHTML = S.o.rows.map((r, i) => `<div class="row3"><label>${T.body}<select data-o="${i}" data-f="b">${so}</select></label><label>${T.time}<input data-o="${i}" data-f="t" value="${esc(r.t)}" placeholder="18:41:12"></label><label>${T.hsL}<input class="key" data-o="${i}" data-f="h" value="${esc(r.h)}" inputmode="decimal"></label><button class="x" data-odel="${i}" aria-label="×">×</button></div>`).join('');
+  $('oRows').innerHTML = S.o.rows.map((r, i) => `<div class="row3"><label>${T.body}<select data-o="${i}" data-f="b">${so}</select></label><label>${T.time}<input data-o="${i}" data-f="t" value="${esc(r.t)}" placeholder="18:41:12"></label><label>${T.hsL}<input class="key" data-o="${i}" data-f="h" value="${esc(r.h)}" placeholder="${r.p ? '≈ ' + esc(r.p) : ''}" inputmode="decimal"></label><button class="x" data-odel="${i}" aria-label="×">×</button></div>`).join('');
   $('oRows').querySelectorAll('select').forEach(s => s.value = S.o.rows[+s.dataset.o].b);
 }
 $('oRows').addEventListener('input', e => { const t = e.target; if (t.dataset.o == null) return; S.o.rows[+t.dataset.o][t.dataset.f] = t.value; save(); fix(); });
-$('oRows').addEventListener('change', e => { const t = e.target; if (t.tagName !== 'SELECT') return; S.o.rows[+t.dataset.o].b = t.value; save(); fix(); });
+$('oRows').addEventListener('change', e => { const t = e.target; if (t.tagName !== 'SELECT') return; S.o.rows[+t.dataset.o].b = t.value; delete S.o.rows[+t.dataset.o].p; oRows(); save(); fix(); });
 $('oRows').addEventListener('click', e => { const b = e.target.closest('[data-odel]'); if (!b) return; S.o.rows.splice(+b.dataset.odel, 1); save(); oRows(); fix(); });
 $('o.add').addEventListener('click', () => { S.o.rows.push({ b: 'Sirius', t: '', h: '' }); save(); oRows(); fix(); });
+// Подбор светил: 3 светила на удобной высоте с наибольшим разносом по азимуту
+$('o.pick').addEventListener('click', () => {
+  const p = pos(), g = G(), msg = $('oPick'); msg.hidden = false; msg.className = 'note';
+  if (!p) { msg.className = 'note warn'; msg.textContent = T.sumNo; return; }
+  const [d, t] = nowUTC(), ms = utcMs(d, parseTime(t));
+  const se = sunEphem(ms), sh = altAz(p, se.gha, se.dec).hc, day = sh > -3;
+  const me = moonEphem(ms);
+  let cand = [{ id: 'sunL', eph: se }, { id: 'moonL', eph: me }, ...(day ? [] : STARS.map(s0 => ({ id: s0.key, eph: starEphem(s0, ms) })))]
+    .map(c => { const a = altAz(p, c.eph.gha, c.eph.dec); return { ...c, a, vis: visAlt(c.eph, a.hc) }; })
+    .filter(c => c.vis >= 15 && c.vis <= 70 && (c.id !== 'sunL' || day));
+  const sep = (a, b) => { const x = Math.abs(n180(a.a.zn - b.a.zn)); return x; };
+  const altScore = c => 1 - Math.abs(c.vis - 40) / 60;
+  let best = null;
+  if (cand.length >= 3) {
+    for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) for (let k = j + 1; k < cand.length; k++) {
+      const tr = [cand[i], cand[j], cand[k]], m = Math.min(sep(tr[0], tr[1]), sep(tr[0], tr[2]), sep(tr[1], tr[2]));
+      const sc = Math.min(m, 120) + 10 * (altScore(tr[0]) + altScore(tr[1]) + altScore(tr[2]));
+      if (!best || sc > best.sc) best = { sc, tr };
+    }
+  } else if (cand.length === 2) best = { tr: cand };
+  if (!best || best.tr.length < 2) { msg.className = 'note warn'; msg.textContent = (day ? T.pickDay + ' ' : sh < -12 ? T.pickNight + ' ' : '') + T.pickFew; return; }
+  const tr = best.tr.sort((a, b) => a.a.zn - b.a.zn);
+  S.o.date = d; $('o.date').value = d;
+  S.o.rows = tr.map(c => ({ b: c.id, t, h: '', p: A(presetHs(c.a.hc, c.eph, c.id === 'sunL' || c.id === 'moonL' ? 'L' : '', g)) }));
+  save(); oRows(); fix();
+  const list = tr.map(c => `${bodyName(c.id)} (${T.az} ${C(c.a.zn)}, h ${A(c.vis)})`).join(', ');
+  msg.className = sh < -12 ? 'note warn' : 'note';
+  msg.textContent = (day ? T.pickDay + ' ' : sh < -12 ? T.pickNight + ' ' : '') + T.pickOk(t.slice(0, 5), list);
+});
 let FIX = null;
 function fix() {
   const p = pos(), g = G(), course = parseNum(S.o.c) || 0, v = parseNum(S.o.v) || 0;
