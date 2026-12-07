@@ -81,6 +81,9 @@ td small{display:block;color:var(--mute);font-size:12px}
 .logl{list-style:none;padding:0;margin:8px 0 0}.logl li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;font-size:14px}.logl li div{flex:1}
 .chk{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px;min-height:44px}.chk input{width:22px;height:22px;min-height:0}
 #skyTab li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}#skyTab li b{grid-column:1}#skyTab li span:not(.go){grid-column:1}#skyTab .go{grid-column:2;grid-row:1/3;display:flex;gap:6px;align-self:center}#skyTab .go .b{margin:0;font-weight:500}#skyTab li.good b{color:var(--acc)}#skyTab li.low b{color:var(--mute);font-weight:500}
+.dtask p{margin:6px 0}.dtask b{font-weight:600}
+.verd{font:600 26px/1.1 "Barlow Semi Condensed",Barlow,sans-serif;margin:0 0 6px}.verd.ok{color:var(--ok)}.verd.near{color:var(--ink)}.verd.bad{color:var(--bad)}
+.memo{font-size:15px}.memo p{margin:6px 0}
 </style>
 </head>
 <body>
@@ -91,6 +94,7 @@ td small{display:block;color:var(--mute);font-size:12px}
   <button role="tab" data-tab="sky" data-t="tSky"></button>
   <button role="tab" data-tab="alt" data-t="tAlt"></button>
   <button role="tab" data-tab="fix" data-t="tFix"></button>
+  <button role="tab" data-tab="drill" data-t="tDrill"></button>
  </nav>
 </header>
 <div class="wrap">
@@ -224,6 +228,32 @@ td small{display:block;color:var(--mute);font-size:12px}
     <div class="scroll"><table id="oTab"></table></div>
     <p class="note" id="oNote"></p>
     <div class="acts"><button class="b" id="o.toShip" data-t="toShip"></button></div>
+   </div>
+  </div>
+ </section>
+ <!-- ТРЕНАЖЁР -->
+ <section id="p-drill" hidden>
+  <div class="grid2">
+   <div class="card">
+    <h2 data-t="dH"></h2>
+    <div class="f"><label class="wide"><span data-t="dKind"></span><select id="d.kind"></select></label></div>
+    <div class="acts"><button class="b p" id="d.new" data-t="dNew"></button></div>
+    <div id="dTask" class="dtask"></div>
+    <div class="f" style="margin-top:12px">
+     <label><span data-t="dAnsZn"></span><input id="d.zn" class="key" inputmode="decimal" autocomplete="off"></label>
+     <label><span data-t="dAnsK"></span><input id="d.k" class="key" autocomplete="off" placeholder="+1,6"></label>
+    </div>
+    <div class="acts"><button class="b p" id="d.check" data-t="dCheck"></button><button class="b" id="d.hint" data-t="dHint"></button><button class="b" id="d.solve" data-t="dSolve"></button></div>
+    <div id="dHintBox"></div>
+    <h3 data-t="dBookH"></h3>
+    <div class="acts" id="dBook" style="margin-top:0"></div>
+    <p class="note"><span id="dScore"></span> <button class="b s" id="d.reset" data-t="dReset"></button></p>
+   </div>
+   <div class="card">
+    <div id="dRes"></div>
+    <div class="scroll"><table class="steps" id="dSteps"></table></div>
+    <p class="note" id="dNote"></p>
+    <details><summary data-t="dMemoH"></summary><div id="dMemo" class="memo"></div></details>
    </div>
   </div>
  </section>
@@ -568,7 +598,47 @@ function astroFix(sights, dr, opt, fixMs) {
   if (out && out.res.length > 2) out.rms = Math.sqrt(out.res.reduce((s, r) => s + r * r, 0) / (out.res.length - 2));
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { parseCoord, parseAngle, parseTime, parseDur, utcMs, fmtDM, fmtAng, sail, rhumb, toXY, fromXY, deadReckon, landmarkFix, sunEphem, starEphem, STARS, altAz, correctAlt, astroFix, gast, bodyEphem, n360 };
+// --- Тренажёр: поправка компаса по светилу (метод моментов, как в методичке) ---
+// t: {id, ms (UTC), lat, lon, kp (компасный пеленг), gk (курс по гирокомпасу)}
+function drillSolve(t) {
+  const eph = bodyEphem(t.id, t.ms), a = altAz({ lat: t.lat, lon: t.lon }, eph.gha, eph.dec);
+  const x = sinD(a.lha), y = tanD(eph.dec) * cosD(t.lat) - sinD(t.lat) * cosD(a.lha);
+  const A0 = Math.atan(x / y) * R2D;               // «калькулятор»: tg⁻¹ (−90…+90)
+  const zn = n360(y > 0 ? -A0 : 180 - A0);          // истинный азимут (круговой счёт)
+  return { eph, gast: gast(t.ms), lha: a.lha, x, y, A0, zn, hc: a.hc, vis: eph.moon ? visAlt(eph, a.hc) : a.hc, k: n180(zn - t.kp), ku: n180(t.kp - t.gk) };
+}
+// Случайная задача: светило ниже 20° (как рекомендует методичка), звёзды — в тёмное время
+function drillGen(kind, rnd, year) {
+  rnd = rnd || Math.random; year = year || new Date().getUTCFullYear();
+  const kinds = kind === 'any' || !kind ? ['sun', 'sun', 'sun', 'star', 'star', 'star', 'star', 'moon', 'moon'] : [kind];
+  const k = kinds[Math.floor(rnd() * kinds.length)];
+  for (let n = 0; n < 20000; n++) {
+    const lat = Math.round((rnd() * 110 - 55) * 60) / 60, lon = Math.round((rnd() * 360 - 180) * 60) / 60, p = { lat, lon };
+    const ms = Date.UTC(year, 0, 1) + Math.floor(rnd() * 365 * 1440) * 60000 + Math.floor(rnd() * 12) * 5000;
+    let id = null;
+    if (k === 'sun') { const e = sunEphem(ms), h = altAz(p, e.gha, e.dec).hc; if (h >= 2 && h <= 18) id = 'sunL'; }
+    else if (k === 'moon') { const e = moonEphem(ms), a = altAz(p, e.gha, e.dec); if (e.illum > 0.25 && visAlt(e, a.hc) >= 3 && visAlt(e, a.hc) <= 18) id = 'moonL'; }
+    else { const se = sunEphem(ms); if (altAz(p, se.gha, se.dec).hc < -9) {
+      const c = STARS.filter(s => s.key !== 'Polaris').filter(s => { const e = starEphem(s, ms), h = altAz(p, e.gha, e.dec).hc; return h >= 3 && h <= 18; });
+      if (c.length) id = c[Math.floor(rnd() * c.length)].key; } }
+    if (!id) continue;
+    const zn = altAz(p, bodyEphem(id, ms).gha, bodyEphem(id, ms).dec).zn;
+    const hidK = Math.round((rnd() * 8 - 4) * 10) / 10, noise = (rnd() + rnd() + rnd() - 1.5) * 0.3;
+    const kp = n360(Math.round((zn - hidK + noise) * 10) / 10), gk = n360(Math.round(kp + (rnd() * 200 - 100)));
+    const uch = k === 'sun' ? 0 : [0, 0, 0, 2, -3, 5][Math.floor(rnd() * 6)];
+    return { id, kind: k, ms, lat, lon, tz: Math.max(-12, Math.min(12, Math.round(lon / 15))), shipT: k !== 'sun', uch, gk, kp };
+  }
+  return null;
+}
+// Примеры из методички Н.А. Рябунина (Ростов-на-Дону, 2009): исходные данные и ответы автора
+const drillUtc = (d, t) => utcMs(d, parseTime(t));
+const DRILL_BOOK = [
+  { n: 1, id: 'Procyon', ms: drillUtc('2007-03-02', '00:32:50'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 0, gk: 260, kp: 267, zn: '268,6° (формула) · 268,4° (таблицы)', k: '+1,6° · +1,4°' },
+  { n: 2, id: 'sunL', ms: drillUtc('2007-03-02', '14:33:58'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 0, shipT: false, uch: 0, gk: 240, kp: 245.6, zn: '247,3° (формула) · 247,8° (таблицы)', k: '+1,7° · +2,2°' },
+  { n: 4, id: 'Procyon', ms: drillUtc('2008-03-02', '00:32:50'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 0, gk: 260, kp: 270, zn: '269,1°', k: '−0,9°' },
+  { n: 5, id: 'sunL', ms: drillUtc('2008-03-02', '14:33:58'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 2, gk: 240, kp: 248.2, zn: '247,6°', k: '−0,6°' }
+].map(b => ({ ...b, kind: b.id === 'sunL' ? 'sun' : 'star', book: true }));
+if (typeof module !== 'undefined') module.exports = { parseCoord, parseAngle, parseTime, parseDur, utcMs, fmtDM, fmtAng, sail, rhumb, toXY, fromXY, deadReckon, landmarkFix, sunEphem, starEphem, STARS, altAz, correctAlt, astroFix, gast, bodyEphem, n360, drillSolve, drillGen, DRILL_BOOK };
 
 </script>
 <script>
@@ -611,7 +681,22 @@ const L = {
   pickFew: 'Сейчас нет хотя бы двух светил на удобной высоте 15–70°.', moon: 'Луна', moonL: 'Луна, нижний край', moonU: 'Луна, верхний край', below: 'под горизонтом', wMoon: 'Луна низко', clkRun: t => `Время идёт само · судовое ${t}. Замрёт, когда введёте пеленг.`, clkStop: t => `Время зафиксировано на момент ввода (судовое ${t}). «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
   gpsOk: (a, t) => `Место с GPS телефона, точность ±${a} м, ${t} UTC.`, gpsDen: 'Доступ к местоположению запрещён. Разрешите его для этой страницы в настройках браузера (значок слева от адреса → Разрешения → Местоположение).',
   gpsNone: 'Телефон не смог определить место. Проверьте, включена ли геолокация в шторке телефона, и попробуйте у окна или на крыле.', gpsTime: 'Спутники не найдены за 40 секунд — попробуйте ближе к окну или на открытой палубе.',
-  gpsNo: 'Браузер не даёт этой странице доступ к GPS. Откройте файл в Chrome (не во встроенном просмотрщике) или введите место вручную.', rms: v => `СКП линии ${v}′.`, lopT: 'ЛП', dr: 'Счисл.', fix: 'Обс.', gpsP: 'GPS' },
+  gpsNo: 'Браузер не даёт этой странице доступ к GPS. Откройте файл в Chrome (не во встроенном просмотрщике) или введите место вручную.', rms: v => `СКП линии ${v}′.`, lopT: 'ЛП', dr: 'Счисл.', fix: 'Обс.', gpsP: 'GPS', tDrill: 'Тренажёр',
+  dH: 'Поправка компаса: тренировка', dKind: 'Светило', dAny: 'Любое', dSun: 'Солнце', dStar: 'Звезда', dMoon: 'Луна', dNew: 'Новая задача',
+  dBookH: 'Примеры из методички (Н.А. Рябунин, 2009)', dBookB: n => `Пример ${n}`, dTs: 'Тс', dZone: 'пояс', dUch: 'поправка часов', sec: 'с',
+  dTask: 'Определите поправку гирокомпаса по светилу:', dPlace: 'Место', dHead: 'ГКК', dBrg: 'КП', dBookNote: 'Задача из методички. Звезду там опознают по звёздному глобусу — здесь она названа сразу.',
+  dAnsZn: 'Ваш ИП (истинный азимут), °', dAnsK: 'Ваша поправка, ° (+E / −W)', dCheck: 'Проверить', dHint: 'Данные альманаха', dSolve: 'Показать решение',
+  dHintH: 'Данные альманаха на момент наблюдения', dNoTask: 'Нажмите «Новая задача».', dNeedAns: 'Впишите ИП и поправку, затем «Проверить».',
+  dOk: 'Верно', dNear: 'Почти верно — в пределах точности таблиц', dBad: 'Не сходится', dYour: 'Ваш', dRight: 'Верный', dDiff: 'разница',
+  dBookAns: 'В методичке', dScore: (a, n) => `Решено верно: ${a} из ${n}`, dReset: 'Сбросить счёт',
+  dH180: 'Разница около 180° — проверьте четверть: знак знаменателя y.', dHMir: 'Похоже на зеркальный азимут — проверьте, что LHA считается к западу (LHA = GHA + λ, λ к E «+»).',
+  dHSign: 'Знак поправки обратный: К = ИП − КП, «+» значит E.', dHKok: 'Поправка посчитана верно от вашего ИП — ошибка в азимуте.',
+  dStepsH: 'Решение по шагам', dTc: 'Тс', dUTC: 'UTC = Тс − пояс + поправка часов', dUTC0: 'UTC', dGhaAr: 'GHA Овна', dShaS: 'SHA звезды', dGhaS: 'GHA светила', dDec: 'Склонение δ', dLon: 'Долгота λ', dLat: 'Широта φ',
+  dLha: 'LHA = GHA + λ (E «+», W «−»)', dX: 'x = sin LHA', dY: 'y = tg δ · cos φ − sin φ · cos LHA', dA0: 'A = tg⁻¹(x / y)', dZnQ: ('ИП: если y > 0 — ИП = −A; если y < 0 — ИП = 180° − A'), dZn: 'ИП (истинный азимут)', dKp: 'КП', dK: 'К = ИП − КП', dHc: 'Высота светила h', dKu: 'Курсовой угол КУ = КП − ГКК',
+  dWHigh: 'Высота больше 20° — по методичке берите светило ниже: меньше влияют ошибки места и качка.', dWBelow: 'Светило под горизонтом.', dWKu: 'Курсовой угол больше 120° — на корме мешают надстройки и тепло от трубы.',
+  dThree: 'Одиночным определениям не доверяйте: принимайте поправку, когда повторяются минимум три определения, лучше по разным светилам, и с разрешения капитана.',
+  dMemoH: 'Памятка по методичке',
+  dMemo: ['Лучшее время и светило: высота ниже 20° — не нужно зеркало и наклон котелка, меньше влияют ошибки места, азимут меняется медленнее.', 'Курсовой угол светила меньше 120°.', 'Солнце — утром после восхода и вечером до захода; звёзды — всю ночь, берите яркие.', 'Волнение до 3 баллов; лучше всего — у причала.', 'Время фиксируйте с точностью до 5 с; пеленг снимайте с точностью 0,2°; при качке сделайте несколько замеров подряд и усредните.', 'Солнце: совмещайте линию визирования с центром диска; по краю — поправка на полудиаметр около 0,3°.', 'К = ИП − КП. «+» — E (компас показывает меньше), «−» — W.', 'Азимут: A = tg⁻¹( sin LHA / (tg δ · cos φ − sin φ · cos LHA) ). Расчёты разными способами сходятся в пределах 0,3°.', 'Одиночным наблюдениям не доверяйте: принимайте поправку, когда повторяются минимум три определения, лучше по разным светилам, и с разрешения капитана.'] },
  en: { app: 'Navigator', tLog: 'Compass log', tSky: 'Sky', tAlt: 'Altitude', tFix: 'Fix', edit: 'Edit', done: 'Done',
   shipH: 'Ship now', lat: 'Latitude', lon: 'Longitude', var: 'Variation', tz: 'Ship time, UTC ±h', eye: 'Height of eye, m', ic: 'Index correction, ′', temp: 'Temperature, °C', pres: 'Pressure, hPa',
   shipNote: 'Entered once and used on every tab. Latitude and longitude are approximate, from the chart.',
@@ -647,7 +732,22 @@ const L = {
   pickFew: 'There are not at least two bodies at a convenient 15–70° right now.', moon: 'Moon', moonL: 'Moon, lower limb', moonU: 'Moon, upper limb', below: 'below the horizon', wMoon: 'Moon low', clkRun: t => `Time is running · ship time ${t}. It freezes when you enter the bearing.`, clkStop: t => `Time fixed at the moment of entry (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
   gpsOk: (a, t) => `Position from phone GPS, accuracy ±${a} m, ${t} UTC.`, gpsDen: 'Location access denied. Allow it for this page in the browser settings (icon left of the address → Permissions → Location).',
   gpsNone: 'The phone could not get a position. Check that location is on and try near a window or on the wing.', gpsTime: 'No satellites in 40 seconds — try near a window or on open deck.',
-  gpsNo: 'The browser does not give this page access to GPS. Open the file in Chrome (not a built-in viewer) or enter the position by hand.', rms: v => `Line RMS ${v}′.`, lopT: 'LOP', dr: 'DR', fix: 'Fix', gpsP: 'GPS' }
+  gpsNo: 'The browser does not give this page access to GPS. Open the file in Chrome (not a built-in viewer) or enter the position by hand.', rms: v => `Line RMS ${v}′.`, lopT: 'LOP', dr: 'DR', fix: 'Fix', gpsP: 'GPS', tDrill: 'Trainer',
+  dH: 'Compass error: practice', dKind: 'Body', dAny: 'Any', dSun: 'Sun', dStar: 'Star', dMoon: 'Moon', dNew: 'New problem',
+  dBookH: 'Examples from the manual (N.A. Ryabunin, 2009)', dBookB: n => `Example ${n}`, dTs: 'Ship time', dZone: 'zone', dUch: 'clock correction', sec: 's',
+  dTask: 'Find the gyro error from the body:', dPlace: 'Position', dHead: 'Gyro head', dBrg: 'Gyro bearing', dBookNote: 'A problem from the manual. There the star is identified with a star globe — here it is named.',
+  dAnsZn: 'Your true azimuth Zn, °', dAnsK: 'Your error, ° (+E / −W)', dCheck: 'Check', dHint: 'Almanac data', dSolve: 'Show solution',
+  dHintH: 'Almanac data at the time of observation', dNoTask: 'Press “New problem”.', dNeedAns: 'Enter Zn and the error, then press “Check”.',
+  dOk: 'Correct', dNear: 'Nearly right — within table accuracy', dBad: 'Does not match', dYour: 'Yours', dRight: 'Correct', dDiff: 'difference',
+  dBookAns: 'In the manual', dScore: (a, n) => `Solved correctly: ${a} of ${n}`, dReset: 'Reset score',
+  dH180: 'The difference is about 180° — check the quadrant: the sign of the denominator y.', dHMir: 'Looks like a mirrored azimuth — LHA is measured westward (LHA = GHA + λ, east longitude “+”).',
+  dHSign: 'The sign of the error is reversed: error = Zn − bearing, “+” means E.', dHKok: 'Your error is correct for your azimuth — the mistake is in the azimuth.',
+  dStepsH: 'Step by step', dTc: 'Ship time', dUTC: 'UTC = ship time − zone + clock correction', dUTC0: 'UTC', dGhaAr: 'GHA Aries', dShaS: 'SHA of the star', dGhaS: 'GHA of the body', dDec: 'Declination δ', dLon: 'Longitude λ', dLat: 'Latitude φ',
+  dLha: 'LHA = GHA + λ (E “+”, W “−”)', dX: 'x = sin LHA', dY: 'y = tan δ · cos φ − sin φ · cos LHA', dA0: 'A = tan⁻¹(x / y)', dZnQ: 'Zn: if y > 0, Zn = −A; if y < 0, Zn = 180° − A', dZn: 'True azimuth Zn', dKp: 'Gyro bearing', dK: 'Error = Zn − bearing', dHc: 'Altitude h', dKu: 'Relative bearing = bearing − head',
+  dWHigh: 'Altitude above 20° — the manual advises a lower body: smaller position errors and less effect of rolling.', dWBelow: 'Body below the horizon.', dWKu: 'Relative bearing over 120° — the superstructure and funnel heat get in the way astern.',
+  dThree: 'Do not trust a single observation: accept the error when at least three determinations agree, preferably on different bodies, and with the master’s permission.',
+  dMemoH: 'Notes from the manual',
+  dMemo: ['Best time and body: altitude below 20° — no mirror or tilting the compass bowl, smaller effect of position errors, slower change of azimuth.', 'Relative bearing of the body under 120°.', 'Sun — in the morning after sunrise and in the evening before sunset; stars — all night, pick bright ones.', 'Sea state up to 3; best of all alongside.', 'Note the time to 5 s; read the bearing to 0.2°; in a seaway take several readings in a row and average.', 'Sun: align the sight line with the centre of the disc; on the limb, apply a semi-diameter correction of about 0.3°.', 'Error = Zn − bearing. “+” is E (the compass reads less), “−” is W.', 'Azimuth: A = tan⁻¹( sin LHA / (tan δ · cos φ − sin φ · cos LHA) ). Results by different methods agree within 0.3°.', 'Do not trust a single observation: accept the error when at least three determinations agree, preferably on different bodies, and with the master’s permission.'] }
 };
 const DEVDEF = [-1, -1, -2, -2, -2, -2, -2, -1, -1, -1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1, 0, 0, 0, 0, -1, -1, -1];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -656,6 +756,7 @@ const DEF = { lang: 'ru', tab: 'log',
   j: { body: 'sunL', date: '2026-11-21', time: '08:45:00', hg: '270.0', bg: '119.0', eg: '', hs: '', bs: '', hst: '', heel: '', obs: '', rem: '' },
   w: { date: '', ws: '00-06, 12-18' }, s: { date: '2026-11-21', time: '18:40:00', only: false },
   a: { body: 'Altair', date: '2026-11-21', time: '18:44:30', hs: '55 52.7' },
+  d: { kind: 'any', task: null, zn: '', k: '', checked: false, hint: false, solve: false, ok: 0, n: 0 },
   o: { date: '2026-11-21', c: '270', v: '14', glat: '', glon: '', rows: [{ b: 'Polaris', t: '18:41:12', h: '38 29.5' }, { b: 'Altair', t: '18:44:30', h: '55 52.7' }, { b: 'Vega', t: '18:47:05', h: '60 02.3' }, { b: 'Fomalhaut', t: '18:49:40', h: '18 12.0' }] },
   dev: DEVDEF, devName: 'MV Emma — Cassens & Plath A130167, 02.02.2026', log: [], lastEg: null, lastEgT: '' };
 const KEY = 'navhelper.v2';
@@ -666,7 +767,7 @@ if (!S) {
   try { const o = JSON.parse(localStorage.getItem('navcalc.v2')); if (o) { if (Array.isArray(o.dev) && o.dev.length === 36) S.dev = o.dev; if (o.devName) S.devName = o.devName; if (o.jVar) S.g.vr = o.jVar; if (o.jLat) { S.g.lat = o.jLat; S.g.lon = o.jLon; } if (o.e) S.g.e = o.e; if (o.i) S.g.i = o.i; } } catch (e) { }
 }
 for (const k of Object.keys(DEF)) if (S[k] == null) S[k] = JSON.parse(JSON.stringify(DEF[k]));
-for (const k of ['g', 'j', 'w', 's', 'a', 'o']) S[k] = { ...DEF[k], ...S[k] };
+for (const k of ['g', 'j', 'w', 's', 'a', 'o', 'd']) S[k] = { ...DEF[k], ...S[k] };
 if (!Array.isArray(S.dev) || S.dev.length !== 36) S.dev = [...DEVDEF];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
 let T = L[S.lang] || L.ru;
@@ -985,19 +1086,114 @@ $('gpsBtn').addEventListener('click', () => phoneGps((la, lo) => { S.g.lat = DM(
 $('gpsObs').addEventListener('click', () => { phoneGps((la, lo) => { S.o.glat = DM(la, true); S.o.glon = DM(lo, false); save(); fill(); fix(); }); window.scrollTo(0, 0); });
 $('o.toShip').addEventListener('click', () => { if (!FIX) return; S.g.lat = DM(FIX.lat, true); S.g.lon = DM(FIX.lon, false); save(); fill(); refresh('g'); });
 
+// ---- ТРЕНАЖЁР: поправка компаса по светилу
+const hmsOf = ms => new Date(ms).toISOString().slice(11, 19);
+const dmyOf = ms => { const d = new Date(ms).toISOString(); return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`; };
+const dBody = t => t.id === 'sunL' ? T.sun : t.id === 'moonL' ? T.moon : starName(STARS.find(x => x.key === t.id) || STARS[0]);
+const dTs = t => t.ms + t.tz * 3600000 - (t.uch || 0) * 1000; // судовое время из UTC: Тс = UTC + пояс − поправка часов
+function parseK(s) { // "+1,6", "-0.9", "1.6 E", "0,9 W", "0,9 З"
+  s = String(s ?? '').trim().replace(/[−–—]/g, '-').replace(',', '.'); if (!s) return NaN;
+  const m = s.match(/\d+(\.\d+)?/); if (!m) return NaN;
+  return (/^-/.test(s) || /[WЗ]/i.test(s) ? -1 : 1) * +m[0];
+}
+function dOpts() {
+  $('d.kind').innerHTML = [['any', T.dAny], ['sun', T.dSun], ['star', T.dStar], ['moon', T.dMoon]].map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  $('d.kind').value = S.d.kind;
+}
+function dTaskHtml() {
+  const t = S.d.task; if (!t) return `<p class="note">${T.dNoTask}</p>`;
+  const uch = t.uch || 0, tm = t.shipT
+    ? `${T.dTs} <b>${hmsOf(dTs(t))}</b> ${dmyOf(dTs(t))} · ${T.dZone} UTC${t.tz >= 0 ? '+' : ''}${t.tz}${uch ? ` · ${T.dUch} ${uch > 0 ? '+' : '−'}${Math.abs(uch)} ${T.sec}` : ''}`
+    : `UTC <b>${hmsOf(t.ms)}</b> ${dmyOf(t.ms)}`;
+  return (t.book ? `<h3 style="margin-top:12px">${T.dBookB(t.n)}</h3>` : '') + `<p>${T.dTask} <b>${esc(dBody(t))}</b></p><p>${tm}</p><p>${T.dPlace}: <b>${DM(t.lat, true)} ${DM(t.lon, false)}</b></p><p>${T.dHead} <b>${B(t.gk)}</b> · ${T.dBrg} <b>${B(t.kp)}</b></p>` + (t.book ? `<p class="note">${T.dBookNote}</p>` : '');
+}
+function dHintHtml(t, r) {
+  const star = STARS.find(x => x.key === t.id), N = esc(dBody(t));
+  return `<h3>${T.dHintH}</h3><table class="steps">` + (star ? row(T.dGhaAr, A(r.gast)) + row(`${T.dShaS} ${N}`, A(r.eph.sha)) : row(`GHA ${N}`, A(r.eph.gha))) + row(T.dDec, DM(r.eph.dec, true)) + `</table>`;
+}
+function dStepsHtml(t, r) {
+  const star = STARS.find(x => x.key === t.id), N = esc(dBody(t)), f = (v, n) => D(v.toFixed(n)), uch = t.uch || 0;
+  let H = '';
+  if (t.shipT) H += row(T.dUTC, `${hmsOf(dTs(t))} ${t.tz >= 0 ? '−' : '+'} ${Math.abs(t.tz)} ч ${uch ? (uch > 0 ? '+' : '−') + ' ' + Math.abs(uch) + ' ' + T.sec : ''}`);
+  H += row(T.dUTC0, `${hmsOf(t.ms)} ${dmyOf(t.ms)}`, 1);
+  H += star ? row(T.dGhaAr, A(r.gast)) + row(`${T.dShaS} ${N}`, A(r.eph.sha)) + row(`${T.dGhaS} = GHA Aries + SHA`, A(r.eph.gha), 1) : row(`GHA ${N}`, A(r.eph.gha), 1);
+  H += row(T.dDec, DM(r.eph.dec, true)) + row(T.dLon, DM(t.lon, false)) + row(T.dLat, DM(t.lat, true)) + row(T.dLha, A(r.lha) + ' W', 1);
+  H += row(T.dX, f(r.x, 4)) + row(T.dY, f(r.y, 4)) + row(T.dA0, f(r.A0, 2) + '°') + row(T.dZnQ, '') + row(T.dZn, C(r.zn), 1);
+  H += row(T.dKp, C(t.kp)) + row(T.dK, E(r.k, true), 1) + row(T.dHc, A(r.vis)) + row(T.dKu, D(r.ku.toFixed(1)) + '°');
+  return H;
+}
+function dRender() {
+  const t = S.d.task;
+  $('dTask').innerHTML = dTaskHtml();
+  $('dBook').innerHTML = DRILL_BOOK.map((b, i) => `<button class="b s" data-book="${i}">${T.dBookB(b.n)}</button>`).join('');
+  $('dScore').textContent = T.dScore(S.d.ok, S.d.n);
+  $('dMemo').innerHTML = T.dMemo.map(x => `<p>${esc(x)}</p>`).join('');
+  $('d.zn').value = S.d.zn; $('d.k').value = S.d.k;
+  if (!t) { $('dHintBox').innerHTML = ''; $('dRes').innerHTML = ''; $('dSteps').innerHTML = ''; $('dNote').textContent = ''; return; }
+  const r = drillSolve(t);
+  $('dHintBox').innerHTML = S.d.hint ? dHintHtml(t, r) : '';
+  let res = '', notes = [];
+  if (S.d.checked && S.d.res) {
+    const zn = S.d.res.zn, kk = S.d.res.kk, dz = n180(zn - r.zn), dk = kk - r.k, v = S.d.res.v, hints = [];
+    if (v === 'bad') {
+      if (Math.abs(Math.abs(dz) - 180) < 1.5) hints.push(T.dH180); else if (Math.abs(n180(zn + r.zn)) < 1.5) hints.push(T.dHMir);
+      if (Math.abs(kk + r.k) < 0.6 && Math.abs(r.k) > 0.7) hints.push(T.dHSign);
+      if (Math.abs(kk - n180(zn - t.kp)) < 0.25 && Math.abs(dz) > 0.6) hints.push(T.dHKok);
+    }
+    const sg = x => (x >= 0 ? '+' : '−') + D(Math.abs(x).toFixed(1)) + '°';
+    res = `<div class="verd ${v}">${v === 'ok' ? T.dOk + ' ✓' : v === 'near' ? T.dNear : T.dBad}</div>
+     <div class="kv"><div><div class="k">${T.dZn}</div><div class="mid">${C(zn)} → ${C(r.zn)}</div><div class="k">${T.dDiff} ${sg(dz)}</div></div><div><div class="k">${T.dK}</div><div class="mid">${E(kk)} → ${E(r.k, true)}</div><div class="k">${T.dDiff} ${sg(dk)}</div></div></div>`
+      + (hints.length ? `<p class="note warn">${hints.join(' ')}</p>` : '');
+  } else if (S.d.solve) {
+    res = `<div class="kv"><div><div class="k">${T.dZn}</div><div class="mid">${C(r.zn)}</div></div><div><div class="k">${T.dK}</div><div class="mid">${E(r.k, true)}</div></div></div>`;
+  } else res = `<p class="note">${T.dNeedAns}</p>`;
+  if ((S.d.checked || S.d.solve) && t.book) res += `<p class="note">${T.dBookAns}: ${T.dZn} ${t.zn}; ${T.dK.split(' =')[0]} ${t.k}.</p>`;
+  $('dRes').innerHTML = res;
+  const show = S.d.checked || S.d.solve;
+  $('dSteps').innerHTML = show ? dStepsHtml(t, r) : '';
+  if (show) { if (r.vis < -1) notes.push(T.dWBelow); else if (r.vis >= 20) notes.push(T.dWHigh); if (Math.abs(r.ku) > 120) notes.push(T.dWKu); notes.push(T.dThree); }
+  $('dNote').className = notes.length > 1 ? 'note warn' : 'note'; $('dNote').textContent = notes.join(' ');
+}
+function dNew(book) {
+  const t = book || drillGen(S.d.kind);
+  S.d.task = t ? { ...t } : null; S.d.zn = ''; S.d.k = ''; S.d.checked = false; S.d.res = null; S.d.hint = false; S.d.solve = false;
+  save(); dRender();
+}
+function dCheck() {
+  const t = S.d.task; if (!t) return;
+  const zn = parseAngle(S.d.zn), kk = parseK(S.d.k);
+  if (!isFinite(zn) || !isFinite(kk)) { S.d.checked = false; dRender(); $('dRes').innerHTML = `<p class="note warn">${T.dNeedAns}</p>`; return; }
+  const r = drillSolve(t), dz = Math.abs(n180(zn - r.zn)), dk = Math.abs(kk - r.k);
+  const v = dz <= 0.3 && dk <= 0.3 ? 'ok' : dz <= 0.6 && dk <= 0.6 ? 'near' : 'bad';
+  if (!t.scored) { t.scored = true; S.d.n++; if (v !== 'bad') S.d.ok++; }
+  S.d.checked = true; S.d.res = { v, zn, kk }; save(); dRender();
+}
+$('d.kind').addEventListener('change', () => { S.d.kind = $('d.kind').value; save(); });
+$('d.new').addEventListener('click', () => dNew());
+$('d.check').addEventListener('click', dCheck);
+$('d.hint').addEventListener('click', () => { if (!S.d.task) return; S.d.hint = !S.d.hint; save(); dRender(); });
+$('d.solve').addEventListener('click', () => { if (!S.d.task) return; S.d.solve = !S.d.solve; save(); dRender(); });
+$('d.reset').addEventListener('click', () => { S.d.ok = 0; S.d.n = 0; save(); dRender(); });
+$('dBook').addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) dNew(DRILL_BOOK[+b.dataset.book]); });
+['d.zn', 'd.k'].forEach(id => {
+  $(id).addEventListener('input', () => { put(id, $(id).value); if (S.d.checked) { S.d.checked = false; S.d.res = null; save(); const a = $('d.zn').value, b = $('d.k').value; dRender(); $('d.zn').value = a; $('d.k').value = b; } else save(); });
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dCheck(); } });
+});
+
 // ---- язык и вкладки
 function applyLang() {
   T = L[S.lang] || L.ru; document.documentElement.lang = S.lang; document.title = T.app;
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = T[el.dataset.t]);
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === S.lang));
   $('dome').setAttribute('aria-label', T.tSky); $('aPic').setAttribute('aria-label', T.rInt); $('oPic').setAttribute('aria-label', T.oH);
-  opts(); oRows(); shipSum(); jlog(); logList(); plan(); sky(); alt(); fix(); if (typeof clock === 'function' && $('jClock')) try { clock(); } catch (e) { }
+  opts(); oRows(); dOpts(); dRender(); shipSum(); jlog(); logList(); plan(); sky(); alt(); fix(); if (typeof clock === 'function' && $('jClock')) try { clock(); } catch (e) { }
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { S.lang = b.dataset.lang; save(); applyLang(); }));
-const TABS = ['log', 'sky', 'alt', 'fix'];
+const TABS = ['log', 'sky', 'alt', 'fix', 'drill'];
 function show(t) {
   if (!TABS.includes(t)) t = S.tab || 'log';
   S.tab = t; save();
+  if (t === 'drill' && !S.d.task) dNew();
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   TABS.forEach(x => $('p-' + x).hidden = x !== t);
   requestAnimationFrame(() => { if (t === 'sky') dome(); if (t === 'alt') alt(); if (t === 'fix') fix(); });
