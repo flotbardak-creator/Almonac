@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Штурманский помощник</title>
+<title>Поправка компаса</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d3b4b">
 <link rel="icon" href="icon-192.png">
@@ -44,6 +44,8 @@ h3{font:600 15px/1.2 Barlow,sans-serif;margin:14px 0 6px;color:var(--mute)}
 .wide{grid-column:1/-1}
 label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
 input,select{font:17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:46px;width:100%}
+header .by{font-size:12px;letter-spacing:.04em;opacity:.75;margin-top:2px}
+.foot{text-align:center;color:var(--mute);font-size:13px;margin:6px 0 24px}
 input.key{border:2px solid var(--acc);background:var(--paper)}
 .lbl{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
 .cb{display:grid;grid-template-columns:1fr 1fr 58px;gap:6px}
@@ -92,7 +94,7 @@ td small{display:block;color:var(--mute);font-size:12px}
 </head>
 <body>
 <header>
- <div class="top"><h1 data-t="app"></h1><div class="lang" role="group" aria-label="Язык / Language"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></div>
+ <div class="top"><div><h1 data-t="app"></h1><div class="by">created by Flotbardak</div></div><div class="lang" role="group" aria-label="Язык / Language"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></div>
  <nav role="tablist" id="tabs">
   <button role="tab" data-tab="log" data-t="tLog"></button>
   <button role="tab" data-tab="sky" data-t="tSky"></button>
@@ -262,6 +264,7 @@ td small{display:block;color:var(--mute);font-size:12px}
   </div>
  </section>
 </div>
+<p class="foot">created by Flotbardak</p>
 <script>
 // ===== Навигационное ядро (без DOM) =====
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -691,7 +694,7 @@ if (typeof module !== 'undefined') module.exports = { parseCoord, parseAngle, pa
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const L = {
- ru: { app: 'Штурманский помощник', tLog: 'Журнал', tSky: 'Небо', tAlt: 'Высота', tFix: 'Обсервация', edit: 'Изменить', done: 'Готово',
+ ru: { app: 'Поправка компаса', tLog: 'Журнал', tSky: 'Небо', tAlt: 'Высота', tFix: 'Обсервация', edit: 'Изменить', done: 'Готово',
   shipH: 'Судно сейчас', lat: 'Широта', lon: 'Долгота', var: 'Склонение (Variation)', tz: 'Судовое время, UTC ±ч', eye: 'Высота глаза, м', ic: 'Поправка индекса i, ′', temp: 'Температура, °C', pres: 'Давление, гПа',
   shipNote: 'Вводится один раз и используется во всех вкладках. Широта и долгота — примерные, с карты.',
   sumNo: 'Введите место судна', sumVar: 'скл.', sumE: 'e', sumI: 'i',
@@ -742,7 +745,7 @@ const L = {
   dThree: 'Одиночным определениям не доверяйте: принимайте поправку, когда повторяются минимум три определения, лучше по разным светилам, и с разрешения капитана.',
   dMemoH: 'Памятка по методичке',
   dMemo: ['Лучшее время и светило: высота ниже 20° — не нужно зеркало и наклон котелка, меньше влияют ошибки места, азимут меняется медленнее.', 'Курсовой угол светила меньше 120°.', 'Солнце — утром после восхода и вечером до захода; звёзды — всю ночь, берите яркие.', 'Волнение до 3 баллов; лучше всего — у причала.', 'Время фиксируйте с точностью до 5 с; пеленг снимайте с точностью 0,2°; при качке сделайте несколько замеров подряд и усредните.', 'Солнце: совмещайте линию визирования с центром диска; по краю — поправка на полудиаметр около 0,3°.', 'К = ИП − КП. «+» — E (компас показывает меньше), «−» — W.', 'Азимут: A = tg⁻¹( sin LHA / (tg δ · cos φ − sin φ · cos LHA) ). Расчёты разными способами сходятся в пределах 0,3°.', 'Одиночным наблюдениям не доверяйте: принимайте поправку, когда повторяются минимум три определения, лучше по разным светилам, и с разрешения капитана.'] },
- en: { app: 'Navigator', tLog: 'Compass log', tSky: 'Sky', tAlt: 'Altitude', tFix: 'Fix', edit: 'Edit', done: 'Done',
+ en: { app: 'Compass Error', tLog: 'Compass log', tSky: 'Sky', tAlt: 'Altitude', tFix: 'Fix', edit: 'Edit', done: 'Done',
   shipH: 'Ship now', lat: 'Latitude', lon: 'Longitude', var: 'Variation', tz: 'Ship time, UTC ±h', eye: 'Height of eye, m', ic: 'Index correction, ′', temp: 'Temperature, °C', pres: 'Pressure, hPa',
   shipNote: 'Entered once and used on every tab. Latitude and longitude are approximate, from the chart.',
   sumNo: 'Enter ship position', sumVar: 'var', sumE: 'HE', sumI: 'IC',
