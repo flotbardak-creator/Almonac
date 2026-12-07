@@ -46,7 +46,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute
 input,select{font:17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:46px;width:100%}
 input.key{border:2px solid var(--acc);background:var(--paper)}
 .lbl{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
-.cb{display:grid;grid-template-columns:1fr 1fr 1fr 58px;gap:6px}.cb.v{grid-template-columns:1fr 1fr 58px}
+.cb{display:grid;grid-template-columns:1fr 1fr 58px;gap:6px}
 .cb div{position:relative}.cb input{padding-right:22px;text-align:right}.cb i{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--mute);pointer-events:none;font-size:17px}
 .cb input.bad{border-color:var(--bad);color:var(--bad)}.cb .h{font:700 18px Barlow,sans-serif;min-height:46px;border-radius:9px;border:2px solid var(--acc);background:var(--paper);color:var(--acc);cursor:pointer}
 .tm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
@@ -840,6 +840,7 @@ function cbSplit(v, kind) {
   const str = String(v || '').toUpperCase().replace(/,/g, '.'), n = str.match(/\d+(\.\d+)?/g) || [];
   const h = /[SЮ]/.test(str) ? 'S' : /[WЗ]/.test(str) || /^\s*-/.test(str) ? 'W' : /N|С/.test(str) ? 'N' : /[EВ]/.test(str) ? 'E' : null;
   let d = n[0] || '', m = n[1] || '', sec = n[2] || '';
+  if (sec) { m = String(Math.round((+m + +sec / 60) * 10) / 10); sec = ''; }
   if (d.includes('.') && !m) { const x = +d; d = String(Math.floor(x)); m = String(Math.round((x - Math.floor(x)) * 600) / 10); }
   const H = CBH[kind]; return { d, m, s: sec, h: H.includes(h) ? h : (kind === 'var' && h === 'S' ? 'W' : H[0]) };
 }
@@ -863,10 +864,9 @@ function cbWrite(id) {
 }
 for (const id of Object.keys(CB)) {
   const el = $(id), kind = CB[id], v = kind === 'var'; el.type = 'hidden';
-  const box = document.createElement('div'); box.className = 'cb' + (v ? ' v' : ''); box.id = id + '.cb';
+  const box = document.createElement('div'); box.className = 'cb'; box.id = id + '.cb';
   box.innerHTML = `<div><input data-p="d" inputmode="numeric" maxlength="3" placeholder="${kind === 'lon' ? '024' : kind === 'lat' ? '38' : '9'}" aria-label="°"><i>°</i></div>`
-    + `<div><input data-p="m" inputmode="decimal" maxlength="5" placeholder="${v ? '0' : '20,0'}" aria-label="′"><i>′</i></div>`
-    + (v ? '' : `<div><input data-p="s" inputmode="numeric" maxlength="4" placeholder="00" aria-label="″"><i>″</i></div>`)
+    + `<div><input data-p="m" inputmode="decimal" maxlength="4" placeholder="${v ? '0' : '20,0'}" aria-label="′"><i>′</i></div>`
     + `<button type="button" class="h">${CBH[kind][0]}</button>`;
   el.after(box);
   box.addEventListener('input', e => {
