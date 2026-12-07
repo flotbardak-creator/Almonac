@@ -535,12 +535,44 @@ function moonEphem(ms) {
   const illum = (1 - cosD(el)) / 2, waxing = n360(g.lon - s.lon) < 180;
   return { gha: n360(gast(ms) - ra), dec, ra, hp: hpDeg * 60, sd: 0.272481 * hpDeg * 60, moon: true, illum, waxing, lam, bet, dist: g.dist };
 }
+// Планеты (Венера, Марс, Юпитер, Сатурн): приближённые кеплеровы элементы JPL (Standish, 1800–2050), точность порядка угловой минуты
+const PLANETS = {
+  venus:   { a: [0.72333566, 0.00000390], e: [0.00677672, -0.00004107], I: [3.39467605, -0.00078890], L: [181.97909950, 58517.81538729], w: [131.60246718, 0.00268329], O: [76.67984255, -0.27769418] },
+  mars:    { a: [1.52371034, 0.00001847], e: [0.09339410, 0.00007882], I: [1.84969142, -0.00813131], L: [-4.55343205, 19140.30268499], w: [-23.94362959, 0.44441088], O: [49.55953891, -0.29257343] },
+  jupiter: { a: [5.20288700, -0.00011607], e: [0.04838624, -0.00013253], I: [1.30439695, -0.00183714], L: [34.39644051, 3034.74612775], w: [14.72847983, 0.21252668], O: [100.47390909, 0.20469106] },
+  saturn:  { a: [9.53667594, -0.00125060], e: [0.05386179, -0.00050991], I: [2.48599187, 0.00193609], L: [49.95424423, 1222.49362201], w: [92.59887831, -0.41897216], O: [113.66242448, -0.28867794] },
+  earth:   { a: [1.00000261, 0.00000562], e: [0.01671123, -0.00004392], I: [-0.00001531, -0.01294668], L: [100.46457166, 35999.37244981], w: [102.93768193, 0.32327364], O: [0, 0] }
+};
+function helioXYZ(el, T) { // гелиоцентрические эклиптические координаты J2000, а.е.
+  const v = k => el[k][0] + el[k][1] * T, a = v('a'), e = v('e'), I = v('I'), Om = v('O'), om = v('w') - Om;
+  let M = ((v('L') - v('w')) % 360 + 540) % 360 - 180, E = M * D2R + e * Math.sin(M * D2R);
+  for (let i = 0; i < 12; i++) E += (M * D2R - (E - e * Math.sin(E))) / (1 - e * Math.cos(E));
+  const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const co = cosD(om), so = sinD(om), cO = cosD(Om), sO = sinD(Om), ci = cosD(I), si = sinD(I);
+  return [(co * cO - so * sO * ci) * xp + (-so * cO - co * sO * ci) * yp, (co * sO + so * cO * ci) * xp + (-so * sO + co * cO * ci) * yp, so * si * xp + co * si * yp];
+}
+function planetEphem(id, ms) {
+  const T = (jdOf(ms + DELTA_T * 1000) - 2451545) / 36525, ea = helioXYZ(PLANETS.earth, T);
+  let tau = 0, g;
+  for (let i = 0; i < 3; i++) { const pp = helioXYZ(PLANETS[id], T - tau / 36525); g = [pp[0] - ea[0], pp[1] - ea[1], pp[2] - ea[2]]; tau = Math.hypot(...g) * 0.0057755183; } // поправка за время прохождения света
+  const e0 = 23.43928, x = g[0], y = g[1] * cosD(e0) - g[2] * sinD(e0), z = g[1] * sinD(e0) + g[2] * cosD(e0);
+  const a0 = n360(Math.atan2(y, x) * R2D), d0 = Math.atan2(z, Math.hypot(x, y)) * R2D;
+  const zeta = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T ** 3) / 3600, zz = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T ** 3) / 3600, th = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T ** 3) / 3600;
+  const A = cosD(d0) * sinD(a0 + zeta), B = cosD(th) * cosD(d0) * cosD(a0 + zeta) - sinD(th) * sinD(d0), C = sinD(th) * cosD(d0) * cosD(a0 + zeta) + cosD(th) * sinD(d0);
+  let a = n360(Math.atan2(A, B) * R2D + zz), d = Math.asin(C) * R2D;
+  const nu = nutation(T), eps = nu.eps;
+  const da1 = (cosD(eps) + sinD(eps) * sinD(a) * tanD(d)) * nu.dpsi - cosD(a) * tanD(d) * nu.deps, dd1 = sinD(eps) * cosD(a) * nu.dpsi + sinD(a) * nu.deps;
+  a = n360(a + da1); d = d + dd1;
+  return { gha: n360(gast(ms) - a), dec: d, ra: a, sha: n360(360 - a), sd: 0, hp: 0, planet: true };
+}
+const PLANET_IDS = ['venus', 'mars', 'jupiter', 'saturn'];
 const limbOf = id => /^(sun|moon)L$/.test(id) ? 'L' : /^(sun|moon)U$/.test(id) ? 'U' : '';
 // видимая (топоцентрическая) высота — куда смотреть глазами; для Луны отличается на величину параллакса
 const visAlt = (eph, hc) => eph.moon ? hc - (eph.hp / 60) * cosD(hc) : hc;
 function bodyEphem(id, ms) {
   if (id === 'sunL' || id === 'sunU') return sunEphem(ms);
   if (id === 'moonL' || id === 'moonU') return moonEphem(ms);
+  if (PLANETS[id]) return planetEphem(id, ms);
   return starEphem(STARS.find(s => s.key === id) || STARS[0], ms);
 }
 // Высота и азимут из точки
@@ -610,7 +642,7 @@ function drillSolve(t) {
 // Случайная задача: светило ниже 20° (как рекомендует методичка), звёзды — в тёмное время
 function drillGen(kind, rnd, year) {
   rnd = rnd || Math.random; year = year || new Date().getUTCFullYear();
-  const kinds = kind === 'any' || !kind ? ['sun', 'sun', 'sun', 'star', 'star', 'star', 'star', 'moon', 'moon'] : [kind];
+  const kinds = kind === 'any' || !kind ? ['sun', 'sun', 'sun', 'star', 'star', 'star', 'star', 'moon', 'moon', 'planet', 'planet'] : [kind];
   const k = kinds[Math.floor(rnd() * kinds.length)];
   for (let n = 0; n < 20000; n++) {
     const lat = Math.round((rnd() * 110 - 55) * 60) / 60, lon = Math.round((rnd() * 360 - 180) * 60) / 60, p = { lat, lon };
@@ -618,6 +650,13 @@ function drillGen(kind, rnd, year) {
     let id = null;
     if (k === 'sun') { const e = sunEphem(ms), h = altAz(p, e.gha, e.dec).hc; if (h >= 2 && h <= 18) id = 'sunL'; }
     else if (k === 'moon') { const e = moonEphem(ms), a = altAz(p, e.gha, e.dec); if (e.illum > 0.25 && visAlt(e, a.hc) >= 3 && visAlt(e, a.hc) <= 18) id = 'moonL'; }
+    else if (k === 'planet') {
+      const se = sunEphem(ms), sa = altAz(p, se.gha, se.dec);
+      if (sa.hc < -4) {
+        const c = PLANET_IDS.filter(pid => { const e = planetEphem(pid, ms), a = altAz(p, e.gha, e.dec); if (a.hc < 3 || a.hc > 18) return false; return Math.acos(sinD(a.hc) * sinD(sa.hc) + cosD(a.hc) * cosD(sa.hc) * cosD(a.zn - sa.zn)) * R2D > 25; });
+        if (c.length) id = c[Math.floor(rnd() * c.length)];
+      }
+    }
     else { const se = sunEphem(ms); if (altAz(p, se.gha, se.dec).hc < -9) {
       const c = STARS.filter(s => s.key !== 'Polaris').filter(s => { const e = starEphem(s, ms), h = altAz(p, e.gha, e.dec).hc; return h >= 3 && h <= 18; });
       if (c.length) id = c[Math.floor(rnd() * c.length)].key; } }
@@ -635,9 +674,11 @@ const drillUtc = (d, t) => utcMs(d, parseTime(t));
 const DRILL_BOOK = [
   { n: 1, id: 'Procyon', ms: drillUtc('2007-03-02', '00:32:50'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 0, gk: 260, kp: 267, zn: '268,6° (формула) · 268,4° (таблицы)', k: '+1,6° · +1,4°' },
   { n: 2, id: 'sunL', ms: drillUtc('2007-03-02', '14:33:58'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 0, shipT: false, uch: 0, gk: 240, kp: 245.6, zn: '247,3° (формула) · 247,8° (таблицы)', k: '+1,7° · +2,2°' },
+  { n: 3, id: 'venus', ms: drillUtc('2007-03-03', '04:33:10'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 0, gk: 40, kp: 69.0, zn: '71,1° (формула) · 71,0° (таблицы)', k: '+2,1° · +2,0°', bn: 'Это учебный расчёт: на заданные время и место Венера под горизонтом.' },
   { n: 4, id: 'Procyon', ms: drillUtc('2008-03-02', '00:32:50'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 0, gk: 260, kp: 270, zn: '269,1°', k: '−0,9°' },
-  { n: 5, id: 'sunL', ms: drillUtc('2008-03-02', '14:33:58'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 2, gk: 240, kp: 248.2, zn: '247,6°', k: '−0,6°' }
-].map(b => ({ ...b, kind: b.id === 'sunL' ? 'sun' : 'star', book: true }));
+  { n: 5, id: 'sunL', ms: drillUtc('2008-03-02', '14:33:58'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 2, gk: 240, kp: 248.2, zn: '247,6°', k: '−0,6°' },
+  { n: 6, id: 'venus', ms: drillUtc('2008-03-02', '04:32:30'), lat: 41 + 5 / 60, lon: 29 + 10 / 60, tz: 2, shipT: true, uch: 0, gk: 140, kp: 122.0, zn: '121,2°', k: '−0,8°', bn: 'В условии методички указан КП 121,0°, но в решении автор берёт 122,0° — здесь 122,0°.' }
+].map(b => ({ ...b, kind: b.id === 'sunL' ? 'sun' : PLANETS[b.id] ? 'planet' : 'star', book: true }));
 if (typeof module !== 'undefined') module.exports = { parseCoord, parseAngle, parseTime, parseDur, utcMs, fmtDM, fmtAng, sail, rhumb, toXY, fromXY, deadReckon, landmarkFix, sunEphem, starEphem, STARS, altAz, correctAlt, astroFix, gast, bodyEphem, n360, drillSolve, drillGen, DRILL_BOOK };
 
 </script>
@@ -681,10 +722,10 @@ const L = {
   pickFew: 'Сейчас нет хотя бы двух светил на удобной высоте 15–70°.', moon: 'Луна', moonL: 'Луна, нижний край', moonU: 'Луна, верхний край', below: 'под горизонтом', wMoon: 'Луна низко', clkRun: t => `Время идёт само · судовое ${t}. Замрёт, когда введёте пеленг.`, clkStop: t => `Время зафиксировано на момент ввода (судовое ${t}). «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
   gpsOk: (a, t) => `Место с GPS телефона, точность ±${a} м, ${t} UTC.`, gpsDen: 'Доступ к местоположению запрещён. Разрешите его для этой страницы в настройках браузера (значок слева от адреса → Разрешения → Местоположение).',
   gpsNone: 'Телефон не смог определить место. Проверьте, включена ли геолокация в шторке телефона, и попробуйте у окна или на крыле.', gpsTime: 'Спутники не найдены за 40 секунд — попробуйте ближе к окну или на открытой палубе.',
-  gpsNo: 'Браузер не даёт этой странице доступ к GPS. Откройте файл в Chrome (не во встроенном просмотрщике) или введите место вручную.', rms: v => `СКП линии ${v}′.`, lopT: 'ЛП', dr: 'Счисл.', fix: 'Обс.', gpsP: 'GPS', tDrill: 'Тренажёр',
+  gpsNo: 'Браузер не даёт этой странице доступ к GPS. Откройте файл в Chrome (не во встроенном просмотрщике) или введите место вручную.', rms: v => `СКП линии ${v}′.`, lopT: 'ЛП', dr: 'Счисл.', fix: 'Обс.', gpsP: 'GPS', tDrill: 'Тренажёр', dPlanet: 'Планета', planets: { venus: 'Венера', mars: 'Марс', jupiter: 'Юпитер', saturn: 'Сатурн' }, dPlanetNote: 'Планеты посчитаны по упрощённым элементам (точность около 0,1°): для тренировки достаточно, а в рейсе берите данные из альманаха.',
   dH: 'Поправка компаса: тренировка', dKind: 'Светило', dAny: 'Любое', dSun: 'Солнце', dStar: 'Звезда', dMoon: 'Луна', dNew: 'Новая задача',
   dBookH: 'Примеры из методички (Н.А. Рябунин, 2009)', dBookB: n => `Пример ${n}`, dTs: 'Тс', dZone: 'пояс', dUch: 'поправка часов', sec: 'с',
-  dTask: 'Определите поправку гирокомпаса по светилу:', dPlace: 'Место', dHead: 'ГКК', dBrg: 'КП', dBookNote: 'Задача из методички. Звезду там опознают по звёздному глобусу — здесь она названа сразу.',
+  dTask: 'Определите поправку гирокомпаса по светилу:', dPlace: 'Место', dHead: 'ГКК', dBrg: 'КП', dBookNote: 'Задача из методички. Светило там опознают по звёздному глобусу или планшету — здесь оно названо сразу.',
   dAnsZn: 'Ваш ИП (истинный азимут), °', dAnsK: 'Ваша поправка, ° (+E / −W)', dCheck: 'Проверить', dHint: 'Данные альманаха', dSolve: 'Показать решение',
   dHintH: 'Данные альманаха на момент наблюдения', dNoTask: 'Нажмите «Новая задача».', dNeedAns: 'Впишите ИП и поправку, затем «Проверить».',
   dOk: 'Верно', dNear: 'Почти верно — в пределах точности таблиц', dBad: 'Не сходится', dYour: 'Ваш', dRight: 'Верный', dDiff: 'разница',
@@ -732,10 +773,10 @@ const L = {
   pickFew: 'There are not at least two bodies at a convenient 15–70° right now.', moon: 'Moon', moonL: 'Moon, lower limb', moonU: 'Moon, upper limb', below: 'below the horizon', wMoon: 'Moon low', clkRun: t => `Time is running · ship time ${t}. It freezes when you enter the bearing.`, clkStop: t => `Time fixed at the moment of entry (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
   gpsOk: (a, t) => `Position from phone GPS, accuracy ±${a} m, ${t} UTC.`, gpsDen: 'Location access denied. Allow it for this page in the browser settings (icon left of the address → Permissions → Location).',
   gpsNone: 'The phone could not get a position. Check that location is on and try near a window or on the wing.', gpsTime: 'No satellites in 40 seconds — try near a window or on open deck.',
-  gpsNo: 'The browser does not give this page access to GPS. Open the file in Chrome (not a built-in viewer) or enter the position by hand.', rms: v => `Line RMS ${v}′.`, lopT: 'LOP', dr: 'DR', fix: 'Fix', gpsP: 'GPS', tDrill: 'Trainer',
+  gpsNo: 'The browser does not give this page access to GPS. Open the file in Chrome (not a built-in viewer) or enter the position by hand.', rms: v => `Line RMS ${v}′.`, lopT: 'LOP', dr: 'DR', fix: 'Fix', gpsP: 'GPS', tDrill: 'Trainer', dPlanet: 'Planet', planets: { venus: 'Venus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' }, dPlanetNote: 'Planets are computed from simplified elements (accuracy about 0.1°): fine for practice, but at sea use the almanac.',
   dH: 'Compass error: practice', dKind: 'Body', dAny: 'Any', dSun: 'Sun', dStar: 'Star', dMoon: 'Moon', dNew: 'New problem',
   dBookH: 'Examples from the manual (N.A. Ryabunin, 2009)', dBookB: n => `Example ${n}`, dTs: 'Ship time', dZone: 'zone', dUch: 'clock correction', sec: 's',
-  dTask: 'Find the gyro error from the body:', dPlace: 'Position', dHead: 'Gyro head', dBrg: 'Gyro bearing', dBookNote: 'A problem from the manual. There the star is identified with a star globe — here it is named.',
+  dTask: 'Find the gyro error from the body:', dPlace: 'Position', dHead: 'Gyro head', dBrg: 'Gyro bearing', dBookNote: 'A problem from the manual. There the body is identified with a star globe or finder — here it is named.',
   dAnsZn: 'Your true azimuth Zn, °', dAnsK: 'Your error, ° (+E / −W)', dCheck: 'Check', dHint: 'Almanac data', dSolve: 'Show solution',
   dHintH: 'Almanac data at the time of observation', dNoTask: 'Press “New problem”.', dNeedAns: 'Enter Zn and the error, then press “Check”.',
   dOk: 'Correct', dNear: 'Nearly right — within table accuracy', dBad: 'Does not match', dYour: 'Yours', dRight: 'Correct', dDiff: 'difference',
@@ -1089,7 +1130,7 @@ $('o.toShip').addEventListener('click', () => { if (!FIX) return; S.g.lat = DM(F
 // ---- ТРЕНАЖЁР: поправка компаса по светилу
 const hmsOf = ms => new Date(ms).toISOString().slice(11, 19);
 const dmyOf = ms => { const d = new Date(ms).toISOString(); return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`; };
-const dBody = t => t.id === 'sunL' ? T.sun : t.id === 'moonL' ? T.moon : starName(STARS.find(x => x.key === t.id) || STARS[0]);
+const dBody = t => t.id === 'sunL' ? T.sun : t.id === 'moonL' ? T.moon : PLANETS[t.id] ? T.planets[t.id] : starName(STARS.find(x => x.key === t.id) || STARS[0]);
 const dTs = t => t.ms + t.tz * 3600000 - (t.uch || 0) * 1000; // судовое время из UTC: Тс = UTC + пояс − поправка часов
 function parseK(s) { // "+1,6", "-0.9", "1.6 E", "0,9 W", "0,9 З"
   s = String(s ?? '').trim().replace(/[−–—]/g, '-').replace(',', '.'); if (!s) return NaN;
@@ -1097,7 +1138,7 @@ function parseK(s) { // "+1,6", "-0.9", "1.6 E", "0,9 W", "0,9 З"
   return (/^-/.test(s) || /[WЗ]/i.test(s) ? -1 : 1) * +m[0];
 }
 function dOpts() {
-  $('d.kind').innerHTML = [['any', T.dAny], ['sun', T.dSun], ['star', T.dStar], ['moon', T.dMoon]].map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  $('d.kind').innerHTML = [['any', T.dAny], ['sun', T.dSun], ['star', T.dStar], ['planet', T.dPlanet], ['moon', T.dMoon]].map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
   $('d.kind').value = S.d.kind;
 }
 function dTaskHtml() {
@@ -1105,7 +1146,7 @@ function dTaskHtml() {
   const uch = t.uch || 0, tm = t.shipT
     ? `${T.dTs} <b>${hmsOf(dTs(t))}</b> ${dmyOf(dTs(t))} · ${T.dZone} UTC${t.tz >= 0 ? '+' : ''}${t.tz}${uch ? ` · ${T.dUch} ${uch > 0 ? '+' : '−'}${Math.abs(uch)} ${T.sec}` : ''}`
     : `UTC <b>${hmsOf(t.ms)}</b> ${dmyOf(t.ms)}`;
-  return (t.book ? `<h3 style="margin-top:12px">${T.dBookB(t.n)}</h3>` : '') + `<p>${T.dTask} <b>${esc(dBody(t))}</b></p><p>${tm}</p><p>${T.dPlace}: <b>${DM(t.lat, true)} ${DM(t.lon, false)}</b></p><p>${T.dHead} <b>${B(t.gk)}</b> · ${T.dBrg} <b>${B(t.kp)}</b></p>` + (t.book ? `<p class="note">${T.dBookNote}</p>` : '');
+  return (t.book ? `<h3 style="margin-top:12px">${T.dBookB(t.n)}</h3>` : '') + `<p>${T.dTask} <b>${esc(dBody(t))}</b></p><p>${tm}</p><p>${T.dPlace}: <b>${DM(t.lat, true)} ${DM(t.lon, false)}</b></p><p>${T.dHead} <b>${B(t.gk)}</b> · ${T.dBrg} <b>${B(t.kp)}</b></p>` + (t.book ? `<p class="note">${T.dBookNote}${t.bn ? ' ' + t.bn : ''}</p>` : '');
 }
 function dHintHtml(t, r) {
   const star = STARS.find(x => x.key === t.id), N = esc(dBody(t));
@@ -1151,8 +1192,8 @@ function dRender() {
   $('dRes').innerHTML = res;
   const show = S.d.checked || S.d.solve;
   $('dSteps').innerHTML = show ? dStepsHtml(t, r) : '';
-  if (show) { if (r.vis < -1) notes.push(T.dWBelow); else if (r.vis >= 20) notes.push(T.dWHigh); if (Math.abs(r.ku) > 120) notes.push(T.dWKu); notes.push(T.dThree); }
-  $('dNote').className = notes.length > 1 ? 'note warn' : 'note'; $('dNote').textContent = notes.join(' ');
+  if (show) { if (t.kind === 'planet') notes.push(T.dPlanetNote); if (!t.book) { if (r.vis < -1) notes.push(T.dWBelow); else if (r.vis >= 20) notes.push(T.dWHigh); } if (Math.abs(r.ku) > 120) notes.push(T.dWKu); notes.push(T.dThree); }
+  $('dNote').className = notes.length > 1 + (t.kind === 'planet' ? 1 : 0) ? 'note warn' : 'note'; $('dNote').textContent = notes.join(' ');
 }
 function dNew(book) {
   const t = book || drillGen(S.d.kind);
