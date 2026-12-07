@@ -45,6 +45,10 @@ h3{font:600 15px/1.2 Barlow,sans-serif;margin:14px 0 6px;color:var(--mute)}
 label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
 input,select{font:17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:46px;width:100%}
 input.key{border:2px solid var(--acc);background:var(--paper)}
+.lbl{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
+.cb{display:grid;grid-template-columns:1fr 1fr 1fr 58px;gap:6px}.cb.v{grid-template-columns:1fr 1fr 58px}
+.cb div{position:relative}.cb input{padding-right:22px;text-align:right}.cb i{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--mute);pointer-events:none;font-size:17px}
+.cb input.bad{border-color:var(--bad);color:var(--bad)}.cb .h{font:700 18px Barlow,sans-serif;min-height:46px;border-radius:9px;border:2px solid var(--acc);background:var(--paper);color:var(--acc);cursor:pointer}
 .tm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
 .b{font:600 15px Barlow,sans-serif;min-height:46px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;white-space:nowrap}
 .b.p{background:var(--acc);border-color:var(--acc);color:#fff}.b.s{min-height:38px;padding:4px 10px;font-size:14px}
@@ -103,9 +107,9 @@ td small{display:block;color:var(--mute);font-size:12px}
  <div class="card" id="shipBox" hidden>
   <h2 data-t="shipH"></h2>
   <div class="f">
-   <label><span data-t="lat"></span><input id="g.lat" placeholder="38 20.0 N"></label>
-   <label><span data-t="lon"></span><input id="g.lon" placeholder="024 17.9 W"></label>
-   <label><span data-t="var"></span><input id="g.vr" placeholder="9.0 W"></label>
+   <div class="lbl wide"><span data-t="lat"></span><input id="g.lat"></div>
+   <div class="lbl wide"><span data-t="lon"></span><input id="g.lon"></div>
+   <div class="lbl wide"><span data-t="var"></span><input id="g.vr"></div>
    <label><span data-t="tz"></span><input id="g.tz" inputmode="decimal" placeholder="-2"></label>
    <label><span data-t="eye"></span><input id="g.e" inputmode="decimal"></label>
    <label><span data-t="ic"></span><input id="g.i" inputmode="decimal" placeholder="-1.2"></label>
@@ -217,7 +221,7 @@ td small{display:block;color:var(--mute);font-size:12px}
     <div class="acts"><button class="b p" id="o.pick" data-t="pick"></button><button class="b" id="o.add" data-t="addSight"></button></div>
     <p class="note" id="oPick" hidden></p>
     <h3 data-t="gpsH"></h3>
-    <div class="f"><label><span data-t="lat"></span><input id="o.glat"></label><label><span data-t="lon"></span><input id="o.glon"></label></div>
+    <div class="f"><div class="lbl wide"><span data-t="lat"></span><input id="o.glat"></div><div class="lbl wide"><span data-t="lon"></span><input id="o.glon"></div></div>
     <div class="acts"><button class="b s" id="gpsObs" data-t="gpsBtn"></button></div>
     <details><summary data-t="how"></summary><p class="note" data-t="oHow"></p></details>
    </div>
@@ -829,7 +833,49 @@ const tzOf = () => { const t = parseNum(S.g.tz); if (isFinite(t)) return t; cons
 const BIND = ['g.lat', 'g.lon', 'g.vr', 'g.tz', 'g.e', 'g.i', 'g.t', 'g.P', 'j.body', 'j.date', 'j.time', 'j.hg', 'j.bg', 'j.eg', 'j.hs', 'j.bs', 'j.hst', 'j.heel', 'j.obs', 'j.rem',
   'w.date', 'w.ws', 's.date', 's.time', 'a.body', 'a.date', 'a.time', 'a.hs', 'o.date', 'o.c', 'o.v', 'o.glat', 'o.glon'];
 const get = id => { const [g, k] = id.split('.'); return S[g][k]; }, put = (id, v) => { const [g, k] = id.split('.'); S[g][k] = v; };
-function fill() { BIND.forEach(id => { const el = $(id); if (el) el.value = get(id) ?? ''; }); $('s.only').checked = !!S.s.only; $('devName').value = S.devName || ''; }
+// ---- координаты: отдельные окошки для градусов, минут, секунд и кнопка N/S (E/W)
+const CB = { 'g.lat': 'lat', 'g.lon': 'lon', 'g.vr': 'var', 'o.glat': 'lat', 'o.glon': 'lon' };
+const CBH = { lat: ['N', 'S'], lon: ['E', 'W'], var: ['E', 'W'] };
+function cbSplit(v, kind) {
+  const str = String(v || '').toUpperCase().replace(/,/g, '.'), n = str.match(/\d+(\.\d+)?/g) || [];
+  const h = /[SЮ]/.test(str) ? 'S' : /[WЗ]/.test(str) || /^\s*-/.test(str) ? 'W' : /N|С/.test(str) ? 'N' : /[EВ]/.test(str) ? 'E' : null;
+  let d = n[0] || '', m = n[1] || '', sec = n[2] || '';
+  if (d.includes('.') && !m) { const x = +d; d = String(Math.floor(x)); m = String(Math.round((x - Math.floor(x)) * 600) / 10); }
+  const H = CBH[kind]; return { d, m, s: sec, h: H.includes(h) ? h : (kind === 'var' && h === 'S' ? 'W' : H[0]) };
+}
+const dec = x => ru() ? x.replace('.', ',') : x.replace(',', '.');
+function cbFill(id) {
+  const box = $(id + '.cb'); if (!box) return; const p = cbSplit(get(id), CB[id]);
+  box.querySelector('[data-p=d]').value = p.d; box.querySelector('[data-p=m]').value = dec(p.m);
+  const se = box.querySelector('[data-p=s]'); if (se) se.value = p.s; box.querySelector('.h').textContent = p.h; cbCheck(id);
+}
+function cbCheck(id) {
+  const box = $(id + '.cb'), kind = CB[id], max = kind === 'lat' ? 90 : kind === 'lon' ? 180 : 60;
+  const v = q => { const e = box.querySelector(`[data-p=${q}]`); return e ? e.value.trim().replace(',', '.') : ''; };
+  const bad = (q, lim) => { const e = box.querySelector(`[data-p=${q}]`); if (!e) return; const x = v(q); e.classList.toggle('bad', x !== '' && !(/^\d+(\.\d*)?$/.test(x) && +x < lim + (q === 'd' ? 1 : 0))); };
+  bad('d', max); bad('m', 60); bad('s', 60);
+}
+function cbWrite(id) {
+  const box = $(id + '.cb'), g = q => { const e = box.querySelector(`[data-p=${q}]`); return e ? e.value.trim().replace(',', '.') : ''; };
+  const d = g('d'), m = g('m'), sec = g('s'), h = box.querySelector('.h').textContent;
+  const val = d === '' && m === '' && sec === '' ? '' : `${d || 0} ${m || 0}${sec ? ' ' + sec : ''} ${h}`;
+  cbCheck(id); if (box.querySelector('.bad')) return; const el = $(id); el.value = val; el.dispatchEvent(new Event('input'));
+}
+for (const id of Object.keys(CB)) {
+  const el = $(id), kind = CB[id], v = kind === 'var'; el.type = 'hidden';
+  const box = document.createElement('div'); box.className = 'cb' + (v ? ' v' : ''); box.id = id + '.cb';
+  box.innerHTML = `<div><input data-p="d" inputmode="numeric" maxlength="3" placeholder="${kind === 'lon' ? '024' : kind === 'lat' ? '38' : '9'}" aria-label="°"><i>°</i></div>`
+    + `<div><input data-p="m" inputmode="decimal" maxlength="5" placeholder="${v ? '0' : '20,0'}" aria-label="′"><i>′</i></div>`
+    + (v ? '' : `<div><input data-p="s" inputmode="numeric" maxlength="4" placeholder="00" aria-label="″"><i>″</i></div>`)
+    + `<button type="button" class="h">${CBH[kind][0]}</button>`;
+  el.after(box);
+  box.addEventListener('input', e => {
+    const t = e.target; if (t.dataset.p === 'd' && t.value.length >= (kind === 'lon' ? 3 : 2)) box.querySelector('[data-p=m]').focus();
+    cbWrite(id);
+  });
+  box.querySelector('.h').addEventListener('click', () => { const b = box.querySelector('.h'), H = CBH[kind]; b.textContent = b.textContent === H[0] ? H[1] : H[0]; cbWrite(id); });
+}
+function fill() { BIND.forEach(id => { const el = $(id); if (el) el.value = get(id) ?? ''; }); Object.keys(CB).forEach(cbFill); $('s.only').checked = !!S.s.only; $('devName').value = S.devName || ''; }
 const TID = ['j.date', 'j.time', 's.date', 's.time', 'a.date', 'a.time', 'o.date', 'w.date'];
 // Общее время: дата и время одни на все вкладки. from — поле, в котором сейчас печатают (его не трогаем).
 function syncT(d, t, from) {
