@@ -719,7 +719,7 @@ const L = {
   toShip: 'Записать место в «Судно»', pick: 'Подобрать светила',
   pickOk: (t, l) => `Подобрано на ${t} UTC: ${l}. Серым в поле отсчёта — на сколько поставить секстан. Время в строках примерное: впишите точное время каждого замера и реальный отсчёт.`,
   pickDay: 'Днём звёзд не видно — подобраны Солнце и Луна, если они над горизонтом.', pickNight: 'Сейчас ночь — горизонт не виден, высоты брать нельзя. Лучшее время — навигационные сумерки.',
-  pickFew: 'Сейчас нет хотя бы двух светил на удобной высоте 15–70°.', moon: 'Луна', moonL: 'Луна, нижний край', moonU: 'Луна, верхний край', below: 'под горизонтом', wMoon: 'Луна низко', clkRun: t => `Время идёт само · судовое ${t}. Замрёт, когда введёте пеленг.`, clkStop: t => `Время зафиксировано на момент ввода (судовое ${t}). «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
+  pickFew: 'Сейчас нет хотя бы двух светил на удобной высоте 15–70°.', moon: 'Луна', moonL: 'Луна, нижний край', moonU: 'Луна, верхний край', below: 'под горизонтом', wMoon: 'Луна низко', clkRun: t => `Время идёт само и общее для всех вкладок · судовое ${t}. Замрёт, когда введёте пеленг или отсчёт секстана.`, clkStop: t => `Время зафиксировано (судовое ${t}) во всех вкладках. «Сейчас» — пустить снова.`, gpsBtn: 'GPS телефона', gpsWait: 'Ищу спутники… На мостике лучше выйти на крыло или подойти к окну.',
   gpsOk: (a, t) => `Место с GPS телефона, точность ±${a} м, ${t} UTC.`, gpsDen: 'Доступ к местоположению запрещён. Разрешите его для этой страницы в настройках браузера (значок слева от адреса → Разрешения → Местоположение).',
   gpsNone: 'Телефон не смог определить место. Проверьте, включена ли геолокация в шторке телефона, и попробуйте у окна или на крыле.', gpsTime: 'Спутники не найдены за 40 секунд — попробуйте ближе к окну или на открытой палубе.',
   gpsNo: 'Браузер не даёт этой странице доступ к GPS. Откройте файл в Chrome (не во встроенном просмотрщике) или введите место вручную.', rms: v => `СКП линии ${v}′.`, lopT: 'ЛП', dr: 'Счисл.', fix: 'Обс.', gpsP: 'GPS', tDrill: 'Тренажёр', dPlanet: 'Планета', planets: { venus: 'Венера', mars: 'Марс', jupiter: 'Юпитер', saturn: 'Сатурн' }, dPlanetNote: 'Планеты посчитаны по упрощённым элементам (точность около 0,1°): для тренировки достаточно, а в рейсе берите данные из альманаха.',
@@ -770,7 +770,7 @@ const L = {
   toShip: 'Use as ship position', pick: 'Pick bodies',
   pickOk: (t, l) => `Picked for ${t} UTC: ${l}. The grey hint in the reading field is where to set the sextant. Times in the rows are approximate: enter the exact time of each sight and the real reading.`,
   pickDay: 'No stars in daylight — the Sun and Moon are picked if above the horizon.', pickNight: 'It is night — no horizon, no sights. Best time is nautical twilight.',
-  pickFew: 'There are not at least two bodies at a convenient 15–70° right now.', moon: 'Moon', moonL: 'Moon, lower limb', moonU: 'Moon, upper limb', below: 'below the horizon', wMoon: 'Moon low', clkRun: t => `Time is running · ship time ${t}. It freezes when you enter the bearing.`, clkStop: t => `Time fixed at the moment of entry (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
+  pickFew: 'There are not at least two bodies at a convenient 15–70° right now.', moon: 'Moon', moonL: 'Moon, lower limb', moonU: 'Moon, upper limb', below: 'below the horizon', wMoon: 'Moon low', clkRun: t => `Time is running and shared by all tabs · ship time ${t}. It freezes when you enter a bearing or sextant reading.`, clkStop: t => `Time fixed in all tabs (ship time ${t}). “Now” restarts it.`, gpsBtn: 'Phone GPS', gpsWait: 'Searching for satellites… On the bridge, step onto the wing or go near a window.',
   gpsOk: (a, t) => `Position from phone GPS, accuracy ±${a} m, ${t} UTC.`, gpsDen: 'Location access denied. Allow it for this page in the browser settings (icon left of the address → Permissions → Location).',
   gpsNone: 'The phone could not get a position. Check that location is on and try near a window or on the wing.', gpsTime: 'No satellites in 40 seconds — try near a window or on open deck.',
   gpsNo: 'The browser does not give this page access to GPS. Open the file in Chrome (not a built-in viewer) or enter the position by hand.', rms: v => `Line RMS ${v}′.`, lopT: 'LOP', dr: 'DR', fix: 'Fix', gpsP: 'GPS', tDrill: 'Trainer', dPlanet: 'Planet', planets: { venus: 'Venus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' }, dPlanetNote: 'Planets are computed from simplified elements (accuracy about 0.1°): fine for practice, but at sea use the almanac.',
@@ -830,9 +830,20 @@ const BIND = ['g.lat', 'g.lon', 'g.vr', 'g.tz', 'g.e', 'g.i', 'g.t', 'g.P', 'j.b
   'w.date', 'w.ws', 's.date', 's.time', 'a.body', 'a.date', 'a.time', 'a.hs', 'o.date', 'o.c', 'o.v', 'o.glat', 'o.glon'];
 const get = id => { const [g, k] = id.split('.'); return S[g][k]; }, put = (id, v) => { const [g, k] = id.split('.'); S[g][k] = v; };
 function fill() { BIND.forEach(id => { const el = $(id); if (el) el.value = get(id) ?? ''; }); $('s.only').checked = !!S.s.only; $('devName').value = S.devName || ''; }
-BIND.forEach(id => { const el = $(id); el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => { put(id, el.value); save(); refresh(id[0]); }); });
+const TID = ['j.date', 'j.time', 's.date', 's.time', 'a.date', 'a.time', 'o.date', 'w.date'];
+// Общее время: дата и время одни на все вкладки. from — поле, в котором сейчас печатают (его не трогаем).
+function syncT(d, t, from) {
+  for (const g of ['j', 's', 'a']) { if (d) S[g].date = d; if (t != null) S[g].time = t; }
+  if (d) { S.o.date = d; S.w.date = d; }
+  TID.forEach(id => { if (id !== from) { const v = get(id) ?? ''; if ($(id).value !== v) $(id).value = v; } });
+  save();
+}
+function refreshT(dateChanged) { jlog(); sky(); alt(); fix(); if (dateChanged) plan(); }
+BIND.forEach(id => { const el = $(id); el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+  if (TID.includes(id)) { const dt = id.endsWith('.date'); syncT(dt ? el.value : null, dt ? null : el.value, id); S.j.auto = false; save(); refreshT(dt); if (typeof clock === 'function') clock(); return; }
+  put(id, el.value); save(); refresh(id[0]); }); });
 $('s.only').addEventListener('change', () => { S.s.only = $('s.only').checked; save(); sky(); });
-for (const g of ['j', 's', 'a']) $(g + '.now').addEventListener('click', () => { const [d, t] = nowUTC(); S[g].date = d; S[g].time = t; $(g + '.date').value = d; $(g + '.time').value = t; save(); refresh(g); });
+for (const g of ['j', 's', 'a']) $(g + '.now').addEventListener('click', () => setAuto(true));
 function refresh(g) { if (g === 'g') { shipSum(); jlog(); plan(); sky(); alt(); fix(); } else if (g === 'j') jlog(); else if (g === 'w') plan(); else if (g === 's') sky(); else if (g === 'a') alt(); else if (g === 'o') fix(); }
 
 // ---- строка «Судно»
@@ -913,14 +924,13 @@ $('jLog').addEventListener('click', e => { const b = e.target.closest('[data-del
 if (S.j.auto == null) S.j.auto = !String(S.j.bg || '').trim();
 const shipT = () => { const ms = utcMs(S.j.date, parseTime(S.j.time)); return isFinite(ms) ? new Date(ms + tzOf() * 3600000).toISOString().slice(11, 16) : '—'; };
 function clock() {
-  if (S.j.auto) { const [d, t] = nowUTC(); if (S.j.time !== t || S.j.date !== d) { S.j.date = d; S.j.time = t; $('j.date').value = d; $('j.time').value = t; jlog(); } }
+  if (S.j.auto) { const [d, t] = nowUTC(); if (S.j.time !== t || S.j.date !== d) { const dc = S.j.date !== d; syncT(d, t); const v = S.tab;
+    jlog(); if (v === 'sky') sky(); if (v === 'alt') alt(); if (dc) { fix(); plan(); } } }
   $('jClock').textContent = S.j.auto ? T.clkRun(shipT()) : T.clkStop(shipT());
 }
 const setAuto = v => { S.j.auto = v; save(); clock(); };
-['j.date', 'j.time'].forEach(id => $(id).addEventListener('input', () => setAuto(false)));
-['j.bg', 'j.hg', 'j.hs', 'j.eg'].forEach(id => $(id).addEventListener('input', () => { if (S.j.auto) { clock(); setAuto(false); } }));
-$('j.now').addEventListener('click', () => setAuto(true));
-setInterval(() => { if (!$('p-log').hidden && S.j.auto) clock(); }, 1000);
+['j.bg', 'j.hg', 'j.hs', 'j.eg', 'a.hs'].forEach(id => $(id).addEventListener('input', () => { if (S.j.auto) { clock(); setAuto(false); } }));
+setInterval(() => { if (S.j.auto) clock(); }, 1000);
 $('jSave').addEventListener('click', () => { if (!JROW) return; S.log.push(JROW.map(r => [r[0], r[1], r[2]])); S.j.bg = ''; S.j.hs = ''; $('j.bg').value = ''; $('j.hs').value = ''; save(); logList(); $('jMsg').textContent = T.saved; setAuto(true); });
 $('jCopy').addEventListener('click', async () => {
   const rows = S.log.length ? S.log : JROW ? [JROW] : []; if (!rows.length) return;
@@ -957,14 +967,14 @@ function plan() {
   }
   $('wOut').innerHTML = H;
 }
-$('w.today').addEventListener('click', () => { S.w.date = today(); $('w.date').value = S.w.date; save(); plan(); });
+$('w.today').addEventListener('click', () => { syncT(today(), null); S.j.auto = false; save(); refreshT(true); clock(); });
 
 // ---- переходы между вкладками с подстановкой светила и времени
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (!b) return;
   const d = new Date(+b.dataset.ms).toISOString(), go = b.dataset.go, grp = go === 'log' ? 'j' : 'a';
-  S[grp].body = b.dataset.body; S[grp].date = d.slice(0, 10); S[grp].time = d.slice(11, 19); if (grp === 'j') S.j.auto = false; save(); fill(); opts();
-  location.hash = go; show(go); refresh(grp); if (grp === 'j') clock(); window.scrollTo(0, 0);
+  S[grp].body = b.dataset.body; S.j.auto = false; syncT(d.slice(0, 10), d.slice(11, 19)); fill(); opts();
+  location.hash = go; show(go); refreshT(true); clock(); window.scrollTo(0, 0);
 });
 
 // ---- НЕБО
@@ -1056,7 +1066,8 @@ $('o.add').addEventListener('click', () => { S.o.rows.push({ b: 'Sirius', t: '',
 $('o.pick').addEventListener('click', () => {
   const p = pos(), g = G(), msg = $('oPick'); msg.hidden = false; msg.className = 'note';
   if (!p) { msg.className = 'note warn'; msg.textContent = T.sumNo; return; }
-  const [d, t] = nowUTC(), ms = utcMs(d, parseTime(t));
+  if (S.j.auto) clock(); const d = S.j.date, t = S.j.time, ms = utcMs(d, parseTime(t));
+  if (!isFinite(ms)) { msg.className = 'note warn'; msg.textContent = T.oNeed; return; }
   const se = sunEphem(ms), sh = altAz(p, se.gha, se.dec).hc, day = sh > -3;
   const me = moonEphem(ms);
   let cand = [{ id: 'sunL', eph: se }, { id: 'moonL', eph: me }, ...(day ? [] : STARS.map(s0 => ({ id: s0.key, eph: starEphem(s0, ms) })))]
@@ -1074,8 +1085,7 @@ $('o.pick').addEventListener('click', () => {
   } else if (cand.length === 2) best = { tr: cand };
   if (!best || best.tr.length < 2) { msg.className = 'note warn'; msg.textContent = (day ? T.pickDay + ' ' : sh < -12 ? T.pickNight + ' ' : '') + T.pickFew; return; }
   const tr = best.tr.sort((a, b) => a.a.zn - b.a.zn);
-  S.o.date = d; $('o.date').value = d;
-  S.o.rows = tr.map(c => ({ b: c.id, t, h: '', p: A(presetHs(c.a.hc, c.eph, c.id === 'sunL' || c.id === 'moonL' ? 'L' : '', g)) }));
+    S.o.rows = tr.map(c => ({ b: c.id, t, h: '', p: A(presetHs(c.a.hc, c.eph, c.id === 'sunL' || c.id === 'moonL' ? 'L' : '', g)) }));
   save(); oRows(); fix();
   const list = tr.map(c => `${bodyName(c.id)} (${T.az} ${C(c.a.zn)}, h ${A(c.vis)})`).join(', ');
   msg.className = sh < -12 ? 'note warn' : 'note';
@@ -1237,12 +1247,12 @@ function show(t) {
   if (t === 'drill' && !S.d.task) dNew();
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   TABS.forEach(x => $('p-' + x).hidden = x !== t);
-  requestAnimationFrame(() => { if (t === 'sky') dome(); if (t === 'alt') alt(); if (t === 'fix') fix(); });
+  requestAnimationFrame(() => { if (t === 'sky') sky(); if (t === 'alt') alt(); if (t === 'fix') fix(); });
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.tab; show(b.dataset.tab); window.scrollTo(0, 0); }));
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 const ro = new ResizeObserver(() => { dome(); alt(); fix(); }); [$('dome').parentElement, $('aPic').parentElement, $('oPic').parentElement].forEach(el => ro.observe(el));
-fill(); devGrid(); applyLang(); show(location.hash.slice(1)); clock();
+syncT(S.j.date, S.j.time); fill(); devGrid(); applyLang(); show(location.hash.slice(1)); clock();
 if (!pos()) $('shipBox').hidden = false;
 }
 </script>
