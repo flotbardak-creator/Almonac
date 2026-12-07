@@ -44,6 +44,9 @@ h3{font:600 15px/1.2 Barlow,sans-serif;margin:14px 0 6px;color:var(--mute)}
 .wide{grid-column:1/-1}
 label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
 input,select{font:17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:46px;width:100%}
+.licb{margin-top:6px;font:600 13px Barlow,sans-serif;border:0;border-radius:8px;padding:4px 10px;cursor:pointer;background:#f2b134;color:#111}.licb.ok{background:#2e9b44;color:#fff}.licb.off{background:var(--acc);color:#fff}
+.pay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:20;align-items:flex-end;justify-content:center}.pay.on{display:flex}.pay>div{background:var(--bg);color:var(--ink);border-radius:18px 18px 0 0;padding:18px max(4vw,16px) 26px;max-width:620px;width:100%;max-height:92vh;overflow:auto}.pay input{margin-top:8px}.pay li{margin:4px 0}
+.lockc{border:2px dashed var(--acc);text-align:center}.lockc p{margin:8px 0 14px}
 header .by{font-size:12px;letter-spacing:.04em;opacity:.75;margin-top:2px}
 .foot{text-align:center;color:var(--mute);font-size:13px;margin:6px 0 24px}
 input.key{border:2px solid var(--acc);background:var(--paper)}
@@ -95,7 +98,7 @@ td small{display:block;color:var(--mute);font-size:12px}
 </head>
 <body>
 <header>
- <div class="top"><div><h1 data-t="app"></h1><div class="by">created by Flotbardak</div></div><div class="lang" role="group" aria-label="Язык / Language"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></div>
+ <div class="top"><div><h1 data-t="app"></h1><div class="by">created by Flotbardak</div><button class="licb" id="licBadge"></button></div><div class="lang" role="group" aria-label="Язык / Language"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></div>
  <nav role="tablist" id="tabs">
   <button role="tab" data-tab="log" data-t="tLog"></button>
   <button role="tab" data-tab="sky" data-t="tSky"></button>
@@ -104,7 +107,19 @@ td small{display:block;color:var(--mute);font-size:12px}
   <button role="tab" data-tab="drill" data-t="tDrill"></button>
  </nav>
 </header>
+<div class="pay" id="pay"><div>
+  <h2 data-t="payT"></h2>
+  <ul><li data-t="payL1"></li><li data-t="payL2"></li><li data-t="payL3"></li></ul>
+  <p class="note" data-t="payFree"></p>
+  <h3 data-t="payHow"></h3>
+  <ol><li id="payS1"></li><li id="payS2"></li><li data-t="payS3"></li></ol>
+  <h3 data-t="payKeyH"></h3>
+  <input id="kName" autocomplete="off"><input id="kKey" autocomplete="off" placeholder="FBCOMP-…">
+  <div class="acts"><button class="b p" id="kOk" data-t="payAct"></button><button class="b" id="payClose" data-t="payClose"></button></div>
+  <p class="note" id="kMsg"></p>
+</div></div>
 <div class="wrap">
+ <div class="card lockc" id="lockBox" hidden><h2>🔒 <span data-t="lockH"></span></h2><p data-t="lockTxt"></p><button class="b p" data-buy="1" data-t="buyBtn"></button></div>
  <!-- строка «Судно» -->
  <div class="ship"><div class="sum" id="shipSum"></div><button class="b s" id="gpsBtn" data-t="gpsBtn"></button><button class="b s" id="shipEdit" data-t="edit"></button><p class="note" id="gpsMsg" style="flex-basis:100%;margin:0" hidden></p></div>
  <div class="card" id="shipBox" hidden>
@@ -695,7 +710,12 @@ if (typeof module !== 'undefined') module.exports = { parseCoord, parseAngle, pa
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const L = {
- ru: { app: 'Поправка компаса', tLog: 'Журнал', tSky: 'Небо', tAlt: 'Высота', tFix: 'Обсервация', edit: 'Изменить', done: 'Готово',
+ ru: { payT: 'Полная версия — 200 ₽', payL1: 'Журнал поправок компаса — расчёт и сохранение записей', payL2: 'Высота — линия положения по секстану', payL3: 'Обсервация — место по 2–4 светилам и подбор светил',
+  payFree: 'Небо и Тренажёр работают бесплатно всегда.', payHow: 'Как купить', payS1: (s, p, b) => `Переведите <b>${s}</b> по СБП: <b>${p}</b> (${b}).`, payS2: t => `Напишите в Telegram <b>${t}</b> свой ник в Telegram — на него оформлю ключ.`, payS3: 'Получите ключ и введите его ниже.',
+  payKeyH: 'Ввести ключ', kName: 'Ник в Telegram — как при покупке', payAct: 'Активировать', payClose: 'Закрыть', kWait: 'Проверяю…', kOk: 'Полная версия активирована. Спасибо!', kBad: 'Ключ не подходит. Проверьте ник (как при покупке) и ключ целиком.',
+  lockH: 'Пробная неделя закончилась', lockTxt: 'Журнал поправок, Высота и Обсервация доступны по ключу. Небо и Тренажёр работают бесплатно.', buyBtn: 'Купить / ввести ключ',
+  licTrial: n => `Пробная версия: ${n} дн.`, licOff: '🔒 Ввести ключ', licOn: n => `✓ ${n}`,
+  app: 'Поправка компаса', tLog: 'Журнал', tSky: 'Небо', tAlt: 'Высота', tFix: 'Обсервация', edit: 'Изменить', done: 'Готово',
   shipH: 'Судно сейчас', lat: 'Широта', lon: 'Долгота', var: 'Склонение (Variation)', tz: 'Судовое время, UTC ±ч', eye: 'Высота глаза, м', ic: 'Поправка индекса i, ′', temp: 'Температура, °C', pres: 'Давление, гПа',
   shipNote: 'Вводится один раз и используется во всех вкладках. Широта и долгота — примерные, с карты.',
   sumNo: 'Введите место судна', sumVar: 'скл.', sumE: 'e', sumI: 'i',
@@ -746,7 +766,12 @@ const L = {
   dThree: 'Одиночным определениям не доверяйте: принимайте поправку, когда повторяются минимум три определения, лучше по разным светилам, и с разрешения капитана.',
   dMemoH: 'Памятка по методичке',
   dMemo: ['Лучшее время и светило: высота ниже 20° — не нужно зеркало и наклон котелка, меньше влияют ошибки места, азимут меняется медленнее.', 'Курсовой угол светила меньше 120°.', 'Солнце — утром после восхода и вечером до захода; звёзды — всю ночь, берите яркие.', 'Волнение до 3 баллов; лучше всего — у причала.', 'Время фиксируйте с точностью до 5 с; пеленг снимайте с точностью 0,2°; при качке сделайте несколько замеров подряд и усредните.', 'Солнце: совмещайте линию визирования с центром диска; по краю — поправка на полудиаметр около 0,3°.', 'К = ИП − КП. «+» — E (компас показывает меньше), «−» — W.', 'Азимут: A = tg⁻¹( sin LHA / (tg δ · cos φ − sin φ · cos LHA) ). Расчёты разными способами сходятся в пределах 0,3°.', 'Одиночным наблюдениям не доверяйте: принимайте поправку, когда повторяются минимум три определения, лучше по разным светилам, и с разрешения капитана.'] },
- en: { app: 'Compass Error', tLog: 'Compass log', tSky: 'Sky', tAlt: 'Altitude', tFix: 'Fix', edit: 'Edit', done: 'Done',
+ en: { payT: 'Full version — 200 ₽', payL1: 'Compass error log — calculation and saved records', payL2: 'Altitude — line of position from a sextant sight', payL3: 'Celestial fix — position from 2–4 bodies and body picker',
+  payFree: 'Sky and Trainer are always free.', payHow: 'How to buy', payS1: (s, p, b) => `Transfer <b>${s}</b> via SBP: <b>${p}</b> (${b}).`, payS2: t => `Message <b>${t}</b> on Telegram with your Telegram username — the key is issued to it.`, payS3: 'Enter the key you receive below.',
+  payKeyH: 'Enter key', kName: 'Telegram username — as given when buying', payAct: 'Activate', payClose: 'Close', kWait: 'Checking…', kOk: 'Full version activated. Thank you!', kBad: 'The key does not match. Check the username (as given when buying) and the whole key.',
+  lockH: 'The trial week is over', lockTxt: 'The compass error log, Altitude and Fix need a key. Sky and Trainer are free.', buyBtn: 'Buy / enter key',
+  licTrial: n => `Trial: ${n} d left`, licOff: '🔒 Enter key', licOn: n => `✓ ${n}`,
+  app: 'Compass Error', tLog: 'Compass log', tSky: 'Sky', tAlt: 'Altitude', tFix: 'Fix', edit: 'Edit', done: 'Done',
   shipH: 'Ship now', lat: 'Latitude', lon: 'Longitude', var: 'Variation', tz: 'Ship time, UTC ±h', eye: 'Height of eye, m', ic: 'Index correction, ′', temp: 'Temperature, °C', pres: 'Pressure, hPa',
   shipNote: 'Entered once and used on every tab. Latitude and longitude are approximate, from the chart.',
   sumNo: 'Enter ship position', sumVar: 'var', sumE: 'HE', sumI: 'IC',
@@ -1314,20 +1339,77 @@ function applyLang() {
   $('dome').setAttribute('aria-label', T.tSky); $('aPic').setAttribute('aria-label', T.rInt); $('oPic').setAttribute('aria-label', T.oH);
   opts(); oRows(); dOpts(); dRender(); shipSum(); jlog(); logList(); plan(); sky(); alt(); fix(); if (typeof clock === 'function' && $('jClock')) try { clock(); } catch (e) { }
 }
-document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { S.lang = b.dataset.lang; save(); applyLang(); }));
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { S.lang = b.dataset.lang; save(); applyLang(); licUI(); }));
+// ---- лицензия: неделя полной версии, потом Журнал, Высота и Обсервация — по ключу FBCOMP-… (подпись ECDSA P-256)
+const PAY={phone:'+7 906 177-71-39',bank:'Озон Банк',tg:'@dronovf'};
+const PUBK={"kty":"EC","x":"KqXWLlJY3gopor99JWg7mPCwRkYxNKB2oWc9RR2_Wn4","y":"TPwHDqy4-way__oabpj_KjhxCAL0dQf36PAWsD3LQsk","crv":"P-256"};
+const normName = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const b64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+/* Мини-ECDSA P-256 + SHA-256 на чистом JS (без crypto.subtle) */
+const EC=(()=>{
+const P=0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn,N=0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n,A=P-3n,
+Gx=0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n,Gy=0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n;
+const md=(a,m)=>{a%=m;return a<0n?a+m:a};
+const inv=(a,m)=>{let [o,r]=[md(a,m),m],[x,y]=[1n,0n];while(r){const q=o/r;[o,r]=[r,o-q*r];[x,y]=[y,x-q*y]}return md(x,m)};
+const add=(p,q)=>{if(!p)return q;if(!q)return p;const[x1,y1]=p,[x2,y2]=q;if(x1===x2&&md(y1+y2,P)===0n)return null;
+ const l=x1===x2&&y1===y2?md((3n*x1*x1+A)*inv(2n*y1,P),P):md((y2-y1)*inv(x2-x1,P),P);const x3=md(l*l-x1-x2,P);return[x3,md(l*(x1-x3)-y1,P)]};
+const mul=(k,p)=>{let r=null;while(k>0n){if(k&1n)r=add(r,p);p=add(p,p);k>>=1n}return r};
+const sha=m=>{const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+ let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const l=m.length,L=((l+9+63)>>6)<<6,b=new Uint8Array(L);b.set(m);b[l]=0x80;const bits=l*8;b[L-4]=bits>>>24;b[L-3]=bits>>>16;b[L-2]=bits>>>8;b[L-1]=bits;
+ const r=(x,n)=>(x>>>n)|(x<<(32-n)),W=new Uint32Array(64);
+ for(let o=0;o<L;o+=64){for(let i=0;i<16;i++)W[i]=(b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3];
+  for(let i=16;i<64;i++){const s0=r(W[i-15],7)^r(W[i-15],18)^(W[i-15]>>>3),s1=r(W[i-2],17)^r(W[i-2],19)^(W[i-2]>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)|0}
+  let[a,bb,c,d,e,f,g,h]=H;for(let i=0;i<64;i++){const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+W[i])|0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&bb)^(a&c)^(bb&c)))|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=bb;bb=a;a=(t1+t2)|0}
+  H=H.map((v,i)=>(v+[a,bb,c,d,e,f,g,h][i])|0)}
+ const out=new Uint8Array(32);H.forEach((v,i)=>{out[4*i]=v>>>24;out[4*i+1]=v>>>16;out[4*i+2]=v>>>8;out[4*i+3]=v});return out};
+const b2n=b=>BigInt('0x'+Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')||'0');
+const n2b=(n,len=32)=>{const h=n.toString(16).padStart(len*2,'0');return Uint8Array.from(h.match(/../g),x=>parseInt(x,16))};
+const j2n=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return b2n(Uint8Array.from(atob(s),c=>c.charCodeAt(0)))};
+const rnd=()=>{const b=new Uint8Array(32);crypto.getRandomValues(b);return md(b2n(b),N-1n)+1n};
+return{
+ sign(jwk,msg){const d=j2n(jwk.d),z=b2n(sha(msg));for(;;){const k=rnd(),R=mul(k,[Gx,Gy]),r=md(R[0],N);if(!r)continue;const s=md(inv(k,N)*(z+r*d),N);if(!s)continue;const o=new Uint8Array(64);o.set(n2b(r));o.set(n2b(s),32);return o}},
+ verify(jwk,sig,msg){if(sig.length!==64)return false;const r=b2n(sig.slice(0,32)),s=b2n(sig.slice(32));if(r<1n||r>=N||s<1n||s>=N)return false;
+  const z=b2n(sha(msg)),w=inv(s,N),X=add(mul(md(z*w,N),[Gx,Gy]),mul(md(r*w,N),[j2n(jwk.x),j2n(jwk.y)]));return!!X&&md(X[0],N)===r}};
+})();
+async function checkKey(name, key) { try { const m = /^FBCOMP-([A-Za-z0-9_-]{80,90})$/.exec(String(key).trim()); if (!m || !normName(name)) return false;
+  return EC.verify(PUBK, b64u(m[1]), new TextEncoder().encode('FBCOMP|' + normName(name))); } catch (e) { return false; } }
+const LKEY = 'fbcomp.lic', PAID = ['log', 'alt', 'fix'], TRIAL = 7;
+let LIC; try { LIC = JSON.parse(localStorage.getItem(LKEY)); } catch (e) { }
+if (!LIC || !LIC.t0) LIC = { t0: Date.now(), mx: Date.now() };
+LIC.mx = Math.max(LIC.mx || 0, Date.now());
+const licSave = () => { try { localStorage.setItem(LKEY, JSON.stringify(LIC)); } catch (e) { } }; licSave();
+let FULL = false;
+const daysLeft = () => Math.max(0, Math.ceil(TRIAL - (Math.max(Date.now(), LIC.mx) - LIC.t0) / 86400000));
+const licOk = () => FULL || daysLeft() > 0;
+function licUI() {
+  const b = $('licBadge'); b.className = 'licb' + (FULL ? ' ok' : daysLeft() ? '' : ' off');
+  b.textContent = FULL ? T.licOn(LIC.n.trim()) : daysLeft() ? T.licTrial(daysLeft()) : T.licOff;
+  document.querySelectorAll('[data-tab]').forEach(t => { const lk = PAID.includes(t.dataset.tab) && !licOk(); t.textContent = (lk ? '🔒 ' : '') + T[t.dataset.t]; });
+  $('kName').placeholder = T.kName;
+}
+function payOpen() { $('payS1').innerHTML = T.payS1('200 ₽', PAY.phone, PAY.bank); $('payS2').innerHTML = T.payS2(PAY.tg); $('kMsg').textContent = ''; $('pay').classList.add('on'); }
+document.addEventListener('click', e => { if (e.target.closest('[data-buy]') || e.target.closest('#licBadge')) payOpen(); });
+$('payClose').addEventListener('click', () => $('pay').classList.remove('on'));
+$('kOk').addEventListener('click', async () => {
+  const n = $('kName').value, k = $('kKey').value, m = $('kMsg'); m.className = 'note'; m.textContent = T.kWait;
+  if (await checkKey(n, k)) { LIC.n = n; LIC.k = k.trim(); licSave(); FULL = true; licUI(); show(S.tab); m.className = 'note okc'; m.textContent = T.kOk; setTimeout(() => $('pay').classList.remove('on'), 1200); }
+  else { m.className = 'note warn'; m.textContent = T.kBad; }
+});
+(async () => { if (LIC.n && LIC.k && await checkKey(LIC.n, LIC.k)) { FULL = true; licUI(); show(S.tab); } })();
 const TABS = ['log', 'sky', 'alt', 'fix', 'drill'];
 function show(t) {
   if (!TABS.includes(t)) t = S.tab || 'log';
   S.tab = t; save();
   if (t === 'drill' && !S.d.task) dNew();
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  TABS.forEach(x => $('p-' + x).hidden = x !== t);
+  const lk = PAID.includes(t) && !licOk(); $('lockBox').hidden = !lk;
+  TABS.forEach(x => $('p-' + x).hidden = x !== t || lk);
   requestAnimationFrame(() => { if (t === 'sky') sky(); if (t === 'alt') alt(); if (t === 'fix') fix(); });
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.tab; show(b.dataset.tab); window.scrollTo(0, 0); }));
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 const ro = new ResizeObserver(() => { dome(); alt(); fix(); }); [$('dome').parentElement, $('aPic').parentElement, $('oPic').parentElement].forEach(el => ro.observe(el));
-syncT(S.j.date, S.j.time); fill(); devGrid(); applyLang(); show(location.hash.slice(1)); clock();
+syncT(S.j.date, S.j.time); fill(); devGrid(); applyLang(); licUI(); show(location.hash.slice(1)); clock();
 if (!pos()) $('shipBox').hidden = false;
 }
 </script>
