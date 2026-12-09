@@ -1,21 +1,47 @@
-// Офлайн-first: приложение всегда открывается из памяти устройства, без ожидания сети.
-// Если интернет есть — файлы тихо обновляются в фоне (новая версия видна при следующем открытии).
-// Если связь "есть, но не работает" (глушат/слабый сигнал) — приложение всё равно открывается мгновенно.
-// Поменяли программу — увеличьте номер версии кэша.
-const C='navigator-v16';
-const F=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting();});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',e=>{
-  const rq=e.request;
-  if(rq.method!=='GET')return;
-  if(new URL(rq.url).origin!==location.origin)return;
-  e.respondWith((async()=>{
-    const c=await caches.open(C);
-    const hit=await c.match(rq,{ignoreSearch:true});
-    const net=fetch(rq).then(r=>{if(r&&r.ok)c.put(rq,r.clone());return r;}).catch(()=>null);
-    if(hit){e.waitUntil(net);return hit;}
-    const r=await net;
-    return r||(await c.match('./index.html'))||Response.error();
+// Поправка компаса (Almonac) — Flotbardak. Работа без интернета.
+// Каждое приложение на сайте хранит свою копию под своим именем и не трогает чужие.
+const PREFIX = 'almonac-';
+const VERSION = PREFIX + 'v2';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open(VERSION)
+      .then(c => Promise.all(FILES.map(f => fetch(f, {cache: 'reload'}).then(r => r.ok ? c.put(f, r) : null).catch(() => null))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      // удаляем только СВОИ старые версии
+      .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== VERSION).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Есть интернет — свежий файл с сайта (и сохраняем его, в том числе шрифты и библиотеки).
+// Нет интернета или сеть молчит 4 секунды — сохранённая копия.
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || !req.url.startsWith('http')) return;
+  const isPage = req.mode === 'navigate';
+  const key = isPage ? './index.html' : req;
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const cached = async () => (await cache.match(key, {ignoreSearch: true})) ||
+                               (isPage ? await cache.match('./') : undefined);
+    const net = fetch(req, {cache: 'no-cache'}).then(res => {
+      if (res && (res.ok || res.type === 'opaque')) cache.put(key, res.clone());
+      return res;
+    });
+    const timeout = new Promise(r => setTimeout(r, 4000));
+    try {
+      const res = await Promise.race([net, timeout.then(() => { throw 0; })]);
+      if (res) return res;
+    } catch (_) {}
+    net.catch(() => {});
+    return (await cached()) || net.catch(() => Response.error());
   })());
 });
