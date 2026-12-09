@@ -8,7 +8,6 @@
 <meta name="theme-color" content="#0d3b4b">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: рабочий инструмент вахтенного — коротко, крупно, без лишнего
    IDEA: карманная штурманская книжка: одна строка «Судно», дальше вкладки по делу
@@ -1418,6 +1417,6 @@ syncT(S.j.date, S.j.time); fill(); devGrid(); applyLang(); licUI(); show(locatio
 if (!pos()) $('shipBox').hidden = false;
 }
 </script>
-<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){} if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

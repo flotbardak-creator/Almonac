@@ -1,23 +1,21 @@
-// Работа без интернета: файлы программы сохраняются в телефоне.
-// В память записываются только нормальные ответы сайта: если сайт недоступен
-// или отвечает ошибкой (например, 404), программа работает из сохранённой копии.
-// При изменении программы поменяйте номер версии — телефон обновит файлы при следующем выходе в сеть.
-const CACHE = 'navigator-v15';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-const fromCache = req => caches.match(req).then(r => r || caches.match('index.html'));
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const url = new URL(e.request.url);
-  if (url.origin === location.origin) {
-    // сначала сеть (чтобы получать обновления); при ошибке сайта или без сети — из памяти телефона
-    e.respondWith(fetch(e.request).then(r => {
-      if (!r.ok) return fromCache(e.request).then(c => c || r);
-      const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
-    }).catch(() => fromCache(e.request)));
-  } else {
-    // шрифты: из памяти, если есть
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return res; })));
-  }
+// Офлайн-first: приложение всегда открывается из памяти устройства, без ожидания сети.
+// Если интернет есть — файлы тихо обновляются в фоне (новая версия видна при следующем открытии).
+// Если связь "есть, но не работает" (глушат/слабый сигнал) — приложение всё равно открывается мгновенно.
+// Поменяли программу — увеличьте номер версии кэша.
+const C='navigator-v16';
+const F=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting();});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
+self.addEventListener('fetch',e=>{
+  const rq=e.request;
+  if(rq.method!=='GET')return;
+  if(new URL(rq.url).origin!==location.origin)return;
+  e.respondWith((async()=>{
+    const c=await caches.open(C);
+    const hit=await c.match(rq,{ignoreSearch:true});
+    const net=fetch(rq).then(r=>{if(r&&r.ok)c.put(rq,r.clone());return r;}).catch(()=>null);
+    if(hit){e.waitUntil(net);return hit;}
+    const r=await net;
+    return r||(await c.match('./index.html'))||Response.error();
+  })());
 });
