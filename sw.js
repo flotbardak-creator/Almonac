@@ -1,7 +1,7 @@
 // Поправка компаса (Almonac) — Flotbardak. Работа без интернета.
 // Каждое приложение на сайте хранит свою копию под своим именем и не трогает чужие.
 const PREFIX = 'almonac-';
-const VERSION = PREFIX + 'v2';
+const VERSION = PREFIX + 'v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
